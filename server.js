@@ -343,6 +343,146 @@ app.get('/api/dashboard', async (req, res) => {
     } catch(err) { res.status(500).json({ error: err.message }); }
 });
 
+// Laporan Keuangan Bulanan
+app.get('/api/reports/monthly', async (req, res) => {
+    let { month } = req.query;
+    if (!month) {
+        const nowWib = new Date(Date.now() + 7 * 3600 * 1000);
+        month = nowWib.toISOString().slice(0, 7);
+    }
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        return res.status(400).json({ error: 'Format bulan tidak valid. Gunakan YYYY-MM.' });
+    }
+
+    const startDate = `${month}-01`;
+    try {
+        const [txSummaryRes, profitSummaryRes, dailyRes, salesItemsRes, purchaseItemsRes] = await Promise.all([
+            pool.query(
+                `SELECT
+                    COALESCE(SUM(CASE WHEN tipe_transaksi = 'PENJUALAN' THEN total_transaksi ELSE 0 END), 0) AS total_penjualan,
+                    COALESCE(SUM(CASE WHEN tipe_transaksi = 'PEMBELIAN' THEN total_transaksi ELSE 0 END), 0) AS total_pembelian,
+                    COUNT(*) FILTER (WHERE tipe_transaksi = 'PENJUALAN') AS jumlah_penjualan,
+                    COUNT(*) FILTER (WHERE tipe_transaksi = 'PEMBELIAN') AS jumlah_pembelian
+                 FROM transactions
+                 WHERE tanggal >= $1::timestamp AND tanggal < ($1::date + INTERVAL '1 month')::timestamp`,
+                [startDate]
+            ),
+            pool.query(
+                `SELECT COALESCE(SUM(td.keuntungan), 0) AS total_keuntungan
+                 FROM transaction_details td
+                 JOIN transactions t ON td.transaction_id = t.id
+                 WHERE t.tipe_transaksi = 'PENJUALAN'
+                   AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp`,
+                [startDate]
+            ),
+            pool.query(
+                `WITH tx_daily AS (
+                    SELECT
+                        DATE(t.tanggal) AS tanggal,
+                        COALESCE(SUM(CASE WHEN t.tipe_transaksi = 'PENJUALAN' THEN t.total_transaksi ELSE 0 END), 0) AS penjualan,
+                        COALESCE(SUM(CASE WHEN t.tipe_transaksi = 'PEMBELIAN' THEN t.total_transaksi ELSE 0 END), 0) AS pembelian
+                    FROM transactions t
+                    WHERE t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                    GROUP BY DATE(t.tanggal)
+                ),
+                profit_daily AS (
+                    SELECT
+                        DATE(t.tanggal) AS tanggal,
+                        COALESCE(SUM(td.keuntungan), 0) AS keuntungan
+                    FROM transaction_details td
+                    JOIN transactions t ON td.transaction_id = t.id
+                    WHERE t.tipe_transaksi = 'PENJUALAN'
+                      AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                    GROUP BY DATE(t.tanggal)
+                )
+                SELECT
+                    TO_CHAR(d.tanggal, 'YYYY-MM-DD') AS tanggal,
+                    d.penjualan,
+                    d.pembelian,
+                    COALESCE(p.keuntungan, 0) AS keuntungan
+                FROM tx_daily d
+                LEFT JOIN profit_daily p ON d.tanggal = p.tanggal
+                ORDER BY d.tanggal ASC`,
+                [startDate]
+            ),
+            pool.query(
+                `SELECT
+                    t.id AS transaction_id,
+                    t.tanggal,
+                    i.nama_produk,
+                    i.merek,
+                    td.jumlah,
+                    td.harga_satuan,
+                    (td.jumlah * td.harga_satuan) AS subtotal,
+                    td.keuntungan
+                 FROM transaction_details td
+                 JOIN transactions t ON td.transaction_id = t.id
+                 JOIN items i ON td.item_id = i.id
+                 WHERE t.tipe_transaksi = 'PENJUALAN'
+                   AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                 ORDER BY t.tanggal ASC, td.id ASC`,
+                [startDate]
+            ),
+            pool.query(
+                `SELECT
+                    t.id AS transaction_id,
+                    t.tanggal,
+                    i.nama_produk,
+                    i.merek,
+                    td.jumlah,
+                    td.harga_satuan,
+                    (td.jumlah * td.harga_satuan) AS subtotal
+                 FROM transaction_details td
+                 JOIN transactions t ON td.transaction_id = t.id
+                 JOIN items i ON td.item_id = i.id
+                 WHERE t.tipe_transaksi = 'PEMBELIAN'
+                   AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                 ORDER BY t.tanggal ASC, td.id ASC`,
+                [startDate]
+            )
+        ]);
+
+        const txSum = txSummaryRes.rows[0] || {};
+        res.json({
+            month,
+            summary: {
+                totalPenjualan: Number(txSum.total_penjualan) || 0,
+                totalPembelian: Number(txSum.total_pembelian) || 0,
+                totalKeuntungan: Number(profitSummaryRes.rows[0]?.total_keuntungan) || 0,
+                jumlahTransaksiPenjualan: Number(txSum.jumlah_penjualan) || 0,
+                jumlahTransaksiPembelian: Number(txSum.jumlah_pembelian) || 0
+            },
+            daily: dailyRes.rows.map((r) => ({
+                tanggal: r.tanggal,
+                penjualan: Number(r.penjualan) || 0,
+                pembelian: Number(r.pembelian) || 0,
+                keuntungan: Number(r.keuntungan) || 0
+            })),
+            salesItems: salesItemsRes.rows.map((r) => ({
+                transaction_id: Number(r.transaction_id),
+                tanggal: r.tanggal,
+                nama_produk: r.nama_produk,
+                merek: r.merek || '-',
+                jumlah: Number(r.jumlah) || 0,
+                harga_satuan: Number(r.harga_satuan) || 0,
+                subtotal: Number(r.subtotal) || 0,
+                keuntungan: Number(r.keuntungan) || 0
+            })),
+            purchaseItems: purchaseItemsRes.rows.map((r) => ({
+                transaction_id: Number(r.transaction_id),
+                tanggal: r.tanggal,
+                nama_produk: r.nama_produk,
+                merek: r.merek || '-',
+                jumlah: Number(r.jumlah) || 0,
+                harga_satuan: Number(r.harga_satuan) || 0,
+                subtotal: Number(r.subtotal) || 0
+            }))
+        });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
 });

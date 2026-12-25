@@ -326,6 +326,161 @@ app.delete('/api/transactions/:id', async (req, res) => {
     } finally { client.release(); }
 });
 
+// APIs: Digital Product Sales (Token Listrik, Pulsa, DANA)
+const DIGITAL_PRODUCT_TYPES = ['TOKEN_LISTRIK', 'PULSA', 'DANA'];
+
+function validateDigitalPayload(body = {}) {
+    const jenis_produk = String(body.jenis_produk || '').trim().toUpperCase();
+    if (!DIGITAL_PRODUCT_TYPES.includes(jenis_produk)) {
+        return { error: 'Jenis produk digital tidak valid. Pilih Token Listrik, Pulsa, atau DANA.' };
+    }
+
+    const parseNonNegInt = (val) => {
+        if (val === undefined || val === null || String(val).trim() === '') return null;
+        const num = Number(val);
+        return Number.isInteger(num) && num >= 0 ? num : null;
+    };
+
+    const nominal = parseNonNegInt(body.nominal);
+    if (nominal === null) {
+        return { error: 'Nominal harus berupa angka bulat minimal 0.' };
+    }
+
+    const harga_modal = parseNonNegInt(body.harga_modal);
+    if (harga_modal === null) {
+        return { error: 'Harga modal harus berupa angka bulat minimal 0.' };
+    }
+
+    const harga_jual = parseNonNegInt(body.harga_jual);
+    if (harga_jual === null) {
+        return { error: 'Harga jual harus berupa angka bulat minimal 0.' };
+    }
+
+    let tanggalFormatted;
+    if (body.tanggal && String(body.tanggal).trim() !== '') {
+        const raw = String(body.tanggal).trim().replace('T', ' ');
+        const normalized = raw.length <= 16 ? `${raw}:00` : raw.substring(0, 19);
+        if (Number.isNaN(new Date(normalized.replace(' ', 'T')).getTime())) {
+            return { error: 'Format waktu transaksi tidak valid.' };
+        }
+        tanggalFormatted = normalized;
+    } else {
+        tanggalFormatted = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').substring(0, 19);
+    }
+
+    const tujuan = String(body.tujuan || '').trim() || '-';
+    const catatan = String(body.catatan || '').trim();
+    const keuntungan = harga_jual - harga_modal;
+
+    return {
+        data: {
+            jenis_produk,
+            nominal,
+            tujuan,
+            harga_modal,
+            harga_jual,
+            keuntungan,
+            catatan,
+            tanggal: tanggalFormatted
+        }
+    };
+}
+
+app.get('/api/digital-sales', async (req, res) => {
+    const { start, end, jenis } = req.query;
+    try {
+        const conditions = [];
+        const params = [];
+
+        if (start && end) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+                return res.status(400).json({ error: 'Format tanggal filter tidak valid. Gunakan YYYY-MM-DD.' });
+            }
+            params.push(start, end);
+            conditions.push(`DATE(tanggal) >= $${params.length - 1} AND DATE(tanggal) <= $${params.length}`);
+        } else {
+            conditions.push(`DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
+        }
+
+        if (jenis) {
+            const jenisUpper = String(jenis).trim().toUpperCase();
+            if (!DIGITAL_PRODUCT_TYPES.includes(jenisUpper)) {
+                return res.status(400).json({ error: 'Filter jenis produk digital tidak valid.' });
+            }
+            params.push(jenisUpper);
+            conditions.push(`jenis_produk = $${params.length}`);
+        }
+
+        const sql = `SELECT * FROM digital_sales WHERE ${conditions.join(' AND ')} ORDER BY tanggal DESC, id DESC`;
+        const result = await pool.query(sql, params);
+        res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/digital-sales', async (req, res) => {
+    const validated = validateDigitalPayload(req.body);
+    if (validated.error) return res.status(400).json({ error: validated.error });
+
+    const { jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal } = validated.data;
+    try {
+        const result = await pool.query(
+            `INSERT INTO digital_sales (jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal]
+        );
+        res.status(201).json({ success: true, data: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/digital-sales/:id', async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isInteger(saleId) || saleId <= 0) {
+        return res.status(400).json({ error: 'ID transaksi produk digital tidak valid.' });
+    }
+
+    const validated = validateDigitalPayload(req.body);
+    if (validated.error) return res.status(400).json({ error: validated.error });
+
+    const { jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal } = validated.data;
+    try {
+        const result = await pool.query(
+            `UPDATE digital_sales
+             SET jenis_produk = $1, nominal = $2, tujuan = $3, harga_modal = $4, harga_jual = $5, keuntungan = $6, catatan = $7, tanggal = $8
+             WHERE id = $9
+             RETURNING *`,
+            [jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal, saleId]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Transaksi produk digital tidak ditemukan.' });
+        }
+        res.json({ success: true, data: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/digital-sales/:id', async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isInteger(saleId) || saleId <= 0) {
+        return res.status(400).json({ error: 'ID transaksi produk digital tidak valid.' });
+    }
+
+    try {
+        const result = await pool.query('DELETE FROM digital_sales WHERE id = $1 RETURNING id', [saleId]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Transaksi produk digital tidak ditemukan.' });
+        }
+        res.json({ success: true, deleted: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // Dashboard
 app.get('/api/dashboard', async (req, res) => {
     const { start, end } = req.query;

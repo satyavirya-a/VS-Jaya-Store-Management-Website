@@ -488,23 +488,39 @@ app.get('/api/dashboard', async (req, res) => {
         const results = { profitHariIni:0, pemasukanHariIni:0, profitBulanIni:0, pemasukanBulanIni:0, profitFilter:0, pemasukanFilter:0 };
         
         let hp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
-        results.profitHariIni = hp.rows[0].total || 0;
-        
         let hm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
-        results.pemasukanHariIni = hm.rows[0].total || 0;
-        
         let bmp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND EXTRACT(MONTH FROM t.tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE) AND EXTRACT(YEAR FROM t.tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)`);
-        results.profitBulanIni = bmp.rows[0].total || 0;
-        
         let bm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND EXTRACT(MONTH FROM t.tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE) AND EXTRACT(YEAR FROM t.tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)`);
-        results.pemasukanBulanIni = bm.rows[0].total || 0;
+
+        const digRes = await pool.query(`
+            SELECT
+                COALESCE(SUM(harga_jual) FILTER (WHERE DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE), 0) AS pemasukan_hari_ini,
+                COALESCE(SUM(keuntungan) FILTER (WHERE DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE), 0) AS profit_hari_ini,
+                COALESCE(SUM(harga_jual) FILTER (
+                    WHERE EXTRACT(MONTH FROM tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                      AND EXTRACT(YEAR FROM tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                ), 0) AS pemasukan_bulan_ini,
+                COALESCE(SUM(keuntungan) FILTER (
+                    WHERE EXTRACT(MONTH FROM tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                      AND EXTRACT(YEAR FROM tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                ), 0) AS profit_bulan_ini
+            FROM digital_sales
+        `);
+        const digRow = digRes.rows[0] || {};
+
+        results.profitHariIni = (Number(hp.rows[0]?.total) || 0) + (Number(digRow.profit_hari_ini) || 0);
+        results.pemasukanHariIni = (Number(hm.rows[0]?.total) || 0) + (Number(digRow.pemasukan_hari_ini) || 0);
+        results.profitBulanIni = (Number(bmp.rows[0]?.total) || 0) + (Number(digRow.profit_bulan_ini) || 0);
+        results.pemasukanBulanIni = (Number(bm.rows[0]?.total) || 0) + (Number(digRow.pemasukan_bulan_ini) || 0);
 
         if (start && end) {
             let fp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) >= $1 AND DATE(t.tanggal) <= $2`, [start, end]);
-            results.profitFilter = fp.rows[0].total || 0;
-            
             let fm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) >= $1 AND DATE(t.tanggal) <= $2`, [start, end]);
-            results.pemasukanFilter = fm.rows[0].total || 0;
+            let df = await pool.query(`SELECT COALESCE(SUM(harga_jual), 0) AS pemasukan, COALESCE(SUM(keuntungan), 0) AS profit FROM digital_sales WHERE DATE(tanggal) >= $1 AND DATE(tanggal) <= $2`, [start, end]);
+            const dfRow = df.rows[0] || {};
+
+            results.profitFilter = (Number(fp.rows[0]?.total) || 0) + (Number(dfRow.profit) || 0);
+            results.pemasukanFilter = (Number(fm.rows[0]?.total) || 0) + (Number(dfRow.pemasukan) || 0);
         }
 
         res.json(results);
@@ -524,7 +540,7 @@ app.get('/api/reports/monthly', async (req, res) => {
 
     const startDate = `${month}-01`;
     try {
-        const [txSummaryRes, profitSummaryRes, dailyRes, salesItemsRes, purchaseItemsRes] = await Promise.all([
+        const [txSummaryRes, profitSummaryRes, dailyRes, salesItemsRes, purchaseItemsRes, digitalItemsRes] = await Promise.all([
             pool.query(
                 `SELECT
                     COALESCE(SUM(CASE WHEN tipe_transaksi = 'PENJUALAN' THEN total_transaksi ELSE 0 END), 0) AS total_penjualan,
@@ -562,15 +578,33 @@ app.get('/api/reports/monthly', async (req, res) => {
                     WHERE t.tipe_transaksi = 'PENJUALAN'
                       AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
                     GROUP BY DATE(t.tanggal)
+                ),
+                phys_daily AS (
+                    SELECT
+                        d.tanggal,
+                        d.penjualan,
+                        d.pembelian,
+                        COALESCE(p.keuntungan, 0) AS keuntungan
+                    FROM tx_daily d
+                    LEFT JOIN profit_daily p ON d.tanggal = p.tanggal
+                ),
+                dig_daily AS (
+                    SELECT
+                        DATE(ds.tanggal) AS tanggal,
+                        COALESCE(SUM(ds.harga_jual), 0) AS penjualan,
+                        COALESCE(SUM(ds.keuntungan), 0) AS keuntungan
+                    FROM digital_sales ds
+                    WHERE ds.tanggal >= $1::timestamp AND ds.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                    GROUP BY DATE(ds.tanggal)
                 )
                 SELECT
-                    TO_CHAR(d.tanggal, 'YYYY-MM-DD') AS tanggal,
-                    d.penjualan,
-                    d.pembelian,
-                    COALESCE(p.keuntungan, 0) AS keuntungan
-                FROM tx_daily d
-                LEFT JOIN profit_daily p ON d.tanggal = p.tanggal
-                ORDER BY d.tanggal ASC`,
+                    TO_CHAR(COALESCE(ph.tanggal, dg.tanggal), 'YYYY-MM-DD') AS tanggal,
+                    COALESCE(ph.penjualan, 0) + COALESCE(dg.penjualan, 0) AS penjualan,
+                    COALESCE(ph.pembelian, 0) AS pembelian,
+                    COALESCE(ph.keuntungan, 0) + COALESCE(dg.keuntungan, 0) AS keuntungan
+                FROM phys_daily ph
+                FULL OUTER JOIN dig_daily dg ON ph.tanggal = dg.tanggal
+                ORDER BY COALESCE(ph.tanggal, dg.tanggal) ASC`,
                 [startDate]
             ),
             pool.query(
@@ -607,18 +641,59 @@ app.get('/api/reports/monthly', async (req, res) => {
                    AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
                  ORDER BY t.tanggal ASC, td.id ASC`,
                 [startDate]
+            ),
+            pool.query(
+                `SELECT
+                    id,
+                    tanggal,
+                    jenis_produk,
+                    nominal,
+                    tujuan,
+                    harga_modal,
+                    harga_jual,
+                    keuntungan,
+                    catatan
+                 FROM digital_sales
+                 WHERE tanggal >= $1::timestamp AND tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                 ORDER BY tanggal ASC, id ASC`,
+                [startDate]
             )
         ]);
 
         const txSum = txSummaryRes.rows[0] || {};
+        const digitalSales = digitalItemsRes.rows.map((r) => ({
+            id: Number(r.id),
+            tanggal: r.tanggal,
+            jenis_produk: r.jenis_produk,
+            nominal: Number(r.nominal) || 0,
+            tujuan: r.tujuan || '-',
+            harga_modal: Number(r.harga_modal) || 0,
+            harga_jual: Number(r.harga_jual) || 0,
+            keuntungan: Number(r.keuntungan) || 0,
+            catatan: r.catatan || ''
+        }));
+
+        const totalPenjualanDigital = digitalSales.reduce((s, d) => s + d.harga_jual, 0);
+        const totalModalDigital = digitalSales.reduce((s, d) => s + d.harga_modal, 0);
+        const totalKeuntunganDigital = digitalSales.reduce((s, d) => s + d.keuntungan, 0);
+        const jumlahTransaksiDigital = digitalSales.length;
+
+        const physSales = Number(txSum.total_penjualan) || 0;
+        const physProfit = Number(profitSummaryRes.rows[0]?.total_keuntungan) || 0;
+        const physSalesCount = Number(txSum.jumlah_penjualan) || 0;
+
         res.json({
             month,
             summary: {
-                totalPenjualan: Number(txSum.total_penjualan) || 0,
+                totalPenjualan: physSales + totalPenjualanDigital,
                 totalPembelian: Number(txSum.total_pembelian) || 0,
-                totalKeuntungan: Number(profitSummaryRes.rows[0]?.total_keuntungan) || 0,
-                jumlahTransaksiPenjualan: Number(txSum.jumlah_penjualan) || 0,
-                jumlahTransaksiPembelian: Number(txSum.jumlah_pembelian) || 0
+                totalKeuntungan: physProfit + totalKeuntunganDigital,
+                jumlahTransaksiPenjualan: physSalesCount + jumlahTransaksiDigital,
+                jumlahTransaksiPembelian: Number(txSum.jumlah_pembelian) || 0,
+                totalPenjualanDigital,
+                totalModalDigital,
+                totalKeuntunganDigital,
+                jumlahTransaksiDigital
             },
             daily: dailyRes.rows.map((r) => ({
                 tanggal: r.tanggal,
@@ -644,7 +719,8 @@ app.get('/api/reports/monthly', async (req, res) => {
                 jumlah: Number(r.jumlah) || 0,
                 harga_satuan: Number(r.harga_satuan) || 0,
                 subtotal: Number(r.subtotal) || 0
-            }))
+            })),
+            digitalSales
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

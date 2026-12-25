@@ -8,6 +8,7 @@ let transactions = [];
 let txCart = [];
 let pendingRestockItem = null;
 let customCategory = false;
+let currentReport = null;
 
 const filters = { query: '', category: '', sort: 'newest' };
 const loaded = { low: false, items: false, tx: false };
@@ -50,6 +51,12 @@ function formatRp(num) {
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(num || 0);
 }
 
+function formatRpRound(num) {
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0
+    }).format(Math.round(num || 0));
+}
+
 function formatDate(value) {
     return new Date(value).toLocaleString('id-ID');
 }
@@ -89,6 +96,31 @@ function todayLocal() {
     const d = new Date();
     d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
     return d.toISOString().split('T')[0];
+}
+
+function currentMonthLocal() {
+    return todayLocal().slice(0, 7);
+}
+
+function formatMonthLabel(ym) {
+    if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '-';
+    const [y, m] = ym.split('-').map(Number);
+    return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(y, m - 1, 1));
+}
+
+function formatDateOnly(isoDate) {
+    const parts = String(isoDate || '').slice(0, 10).split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return String(isoDate || '-');
+    return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })
+        .format(new Date(parts[0], parts[1] - 1, parts[2]));
+}
+
+function formatDateShort(value) {
+    const d = new Date(value);
+    if (Number.isNaN(d.getTime())) return String(value || '-');
+    return new Intl.DateTimeFormat('id-ID', {
+        day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(d);
 }
 
 async function fetchJson(url, options) {
@@ -287,6 +319,456 @@ async function loadSummary(start, end) {
     } finally {
         kpis.classList.remove('is-loading');
         kpis.removeAttribute('aria-busy');
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Laporan Keuangan Bulanan & Ekspor PDF
+// ---------------------------------------------------------------------------
+function setReportState(kind, opts = {}) {
+    const box = $('report-state');
+    const content = $('report-content');
+    const btnPdf = $('btn-export-pdf');
+    const ready = kind === 'ready';
+
+    content.hidden = !ready;
+    btnPdf.disabled = !ready;
+
+    if (ready) {
+        box.hidden = true;
+        box.innerHTML = '';
+        return;
+    }
+    fillState(box, kind, opts);
+}
+
+function populateReportYears(selectedYear) {
+    const select = $('report-year');
+    const nowYear = Number(todayLocal().slice(0, 4));
+    const minYear = Math.min(2024, selectedYear, nowYear - 2);
+    const maxYear = Math.max(nowYear, selectedYear);
+    const options = [];
+    for (let y = maxYear; y >= minYear; y--) {
+        options.push(`<option value="${y}">${y}</option>`);
+    }
+    select.innerHTML = options.join('');
+    select.value = String(selectedYear);
+}
+
+function getSelectedReportMonth() {
+    const year = $('report-year').value;
+    const month = $('report-month').value;
+    return year && month ? `${year}-${month}` : '';
+}
+
+function openReportModal() {
+    const dashStart = $('dash-start').value;
+    const defaultYm = dashStart ? dashStart.slice(0, 7) : currentMonthLocal();
+    const [yearStr, monthStr] = defaultYm.split('-');
+    populateReportYears(Number(yearStr));
+    $('report-month').value = monthStr;
+    openModal('report-modal');
+    loadMonthlyReport(defaultYm);
+}
+
+async function loadMonthlyReport(month) {
+    if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+        showToast('Pilih bulan yang valid terlebih dahulu.', { type: 'error' });
+        return;
+    }
+    currentReport = null;
+    setReportState('loading');
+    try {
+        const data = await fetchJson(`/api/reports/monthly?month=${encodeURIComponent(month)}`);
+        const hasTx = data.daily.length > 0 || data.salesItems.length > 0 || data.purchaseItems.length > 0;
+        if (!hasTx) {
+            setReportState('empty', {
+                title: `Belum ada transaksi pada ${formatMonthLabel(month)}`,
+                message: 'Pilih bulan lain yang memiliki catatan penjualan atau pembelian.'
+            });
+            return;
+        }
+        currentReport = data;
+        renderMonthlyReport(data);
+        setReportState('ready');
+    } catch (e) {
+        console.error('Report Error:', e);
+        setReportState('error', {
+            title: 'Laporan keuangan gagal dimuat',
+            message: e.message,
+            actionLabel: 'Coba lagi',
+            onAction: () => loadMonthlyReport(month)
+        });
+    }
+}
+
+function renderMonthlyReport(data) {
+    const { summary, daily, salesItems, purchaseItems, month } = data;
+    $('report-total-sales').textContent = formatRpRound(summary.totalPenjualan);
+    $('report-count-sales').textContent = `Total penjualan (${summary.jumlahTransaksiPenjualan} transaksi)`;
+    $('report-total-purchase').textContent = formatRpRound(summary.totalPembelian);
+    $('report-count-purchase').textContent = `Total pembelian (${summary.jumlahTransaksiPembelian} transaksi)`;
+    $('report-total-profit').textContent = formatRpRound(summary.totalKeuntungan);
+    $('report-period-meta').textContent = `Keuntungan bersih periode ${formatMonthLabel(month)}`;
+
+    const dailyTotalSales = daily.reduce((s, d) => s + d.penjualan, 0);
+    const dailyTotalPurchase = daily.reduce((s, d) => s + d.pembelian, 0);
+    const dailyTotalProfit = daily.reduce((s, d) => s + d.keuntungan, 0);
+
+    $('report-daily-body').innerHTML = daily.map((d) => `
+        <tr>
+            <td>${esc(formatDateOnly(d.tanggal))}</td>
+            <td class="num ${d.penjualan > 0 ? 'report-val-sales' : ''}">${formatRpRound(d.penjualan)}</td>
+            <td class="num ${d.pembelian > 0 ? 'report-val-purchase' : ''}">${formatRpRound(d.pembelian)}</td>
+            <td class="num ${d.keuntungan > 0 ? 'report-val-profit' : ''}">${formatRpRound(d.keuntungan)}</td>
+        </tr>`).join('') + `
+        <tr class="table-total-row">
+            <td>Total (${daily.length} hari aktif)</td>
+            <td class="num">${formatRpRound(dailyTotalSales)}</td>
+            <td class="num">${formatRpRound(dailyTotalPurchase)}</td>
+            <td class="num">${formatRpRound(dailyTotalProfit)}</td>
+        </tr>`;
+
+    if (salesItems.length === 0) {
+        $('report-sales-body').innerHTML = '<tr><td colspan="8">Tidak ada penjualan barang pada bulan ini.</td></tr>';
+    } else {
+        const salesQty = salesItems.reduce((s, i) => s + i.jumlah, 0);
+        const salesSub = salesItems.reduce((s, i) => s + i.subtotal, 0);
+        const salesProfit = salesItems.reduce((s, i) => s + i.keuntungan, 0);
+        $('report-sales-body').innerHTML = salesItems.map((i) => `
+            <tr>
+                <td>${esc(formatDateShort(i.tanggal))}</td>
+                <td class="tnum">${txCode(i.transaction_id)}</td>
+                <td>${esc(i.nama_produk)}</td>
+                <td>${esc(i.merek)}</td>
+                <td class="num">${esc(i.jumlah)}</td>
+                <td class="num">${formatRpRound(i.harga_satuan)}</td>
+                <td class="num report-val-sales">${formatRpRound(i.subtotal)}</td>
+                <td class="num ${i.keuntungan > 0 ? 'report-val-profit' : ''}">${formatRpRound(i.keuntungan)}</td>
+            </tr>`).join('') + `
+            <tr class="table-total-row">
+                <td colspan="4">Total Penjualan Barang</td>
+                <td class="num">${salesQty}</td>
+                <td></td>
+                <td class="num">${formatRpRound(salesSub)}</td>
+                <td class="num">${formatRpRound(salesProfit)}</td>
+            </tr>`;
+    }
+
+    if (purchaseItems.length === 0) {
+        $('report-purchase-body').innerHTML = '<tr><td colspan="7">Tidak ada pembelian barang pada bulan ini.</td></tr>';
+    } else {
+        const purchaseQty = purchaseItems.reduce((s, i) => s + i.jumlah, 0);
+        const purchaseSub = purchaseItems.reduce((s, i) => s + i.subtotal, 0);
+        $('report-purchase-body').innerHTML = purchaseItems.map((i) => `
+            <tr>
+                <td>${esc(formatDateShort(i.tanggal))}</td>
+                <td class="tnum">${txCode(i.transaction_id)}</td>
+                <td>${esc(i.nama_produk)}</td>
+                <td>${esc(i.merek)}</td>
+                <td class="num">${esc(i.jumlah)}</td>
+                <td class="num">${formatRpRound(i.harga_satuan)}</td>
+                <td class="num report-val-purchase">${formatRpRound(i.subtotal)}</td>
+            </tr>`).join('') + `
+            <tr class="table-total-row">
+                <td colspan="4">Total Pembelian Barang</td>
+                <td class="num">${purchaseQty}</td>
+                <td></td>
+                <td class="num">${formatRpRound(purchaseSub)}</td>
+            </tr>`;
+    }
+}
+
+function drawPdfSectionHeading(doc, title, y, accentColor) {
+    doc.setFillColor(...accentColor);
+    doc.roundedRect(14, y - 3.6, 3.2, 4.4, 1, 1, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10.5);
+    doc.setTextColor(33, 35, 37);
+    doc.text(title, 19.5, y);
+}
+
+function drawPdfSummaryCard(doc, { x, y, w, h, label, value, sub, bg, border, titleColor, subColor }) {
+    doc.setFillColor(...bg);
+    doc.setDrawColor(...border);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(x, y, w, h, 3.5, 3.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(...titleColor);
+    doc.text(label.toUpperCase(), x + 5, y + 6.8);
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.setTextColor(...titleColor);
+    doc.text(value, x + 5, y + 15.2);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...subColor);
+    doc.text(sub, x + 5, y + 21.2);
+}
+
+function exportReportPdf() {
+    if (!currentReport) return;
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        showToast('Pustaka PDF belum termuat. Periksa koneksi internet lalu muat ulang halaman.', { type: 'error' });
+        return;
+    }
+
+    const btn = $('btn-export-pdf');
+    const prevText = btn.textContent;
+    btn.textContent = 'Menyiapkan PDF...';
+    btn.disabled = true;
+
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const { summary, daily, salesItems, purchaseItems, month } = currentReport;
+        const periodLabel = formatMonthLabel(month);
+        const printedAt = formatDateShort(new Date());
+        const pageW = doc.internal.pageSize.getWidth();
+        const contentW = pageW - 28;
+
+        const inkDark = [33, 35, 37];
+        const mutedGray = [90, 102, 120];
+        const lineBorder = [226, 232, 240];
+
+        const salesBlue = [29, 78, 216];
+        const salesText = [30, 64, 175];
+        const salesBg = [238, 244, 255];
+        const salesBorder = [210, 226, 255];
+        const salesAlt = [248, 251, 255];
+
+        const purchAmber = [180, 83, 9];
+        const purchText = [154, 52, 18];
+        const purchBg = [255, 247, 237];
+        const purchBorder = [254, 215, 170];
+        const purchAlt = [255, 251, 245];
+
+        const profitGreen = [21, 128, 61];
+        const profitText = [22, 101, 52];
+        const profitBg = [236, 253, 245];
+        const profitBorder = [187, 247, 208];
+        const profitAlt = [245, 253, 248];
+
+        // Header banner dokumen
+        doc.setFillColor(...salesBg);
+        doc.setDrawColor(...salesBorder);
+        doc.setLineWidth(0.35);
+        doc.roundedRect(14, 10, contentW, 22, 3.5, 3.5, 'FD');
+
+        doc.setFillColor(...salesBlue);
+        doc.roundedRect(14, 10, 3.5, 22, 1.5, 1.5, 'F');
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(...salesText);
+        doc.text('TOKO VS JAYA', 22, 18.5);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(9.5);
+        doc.setTextColor(...inkDark);
+        doc.text('Laporan Keuangan Bulanan', 22, 24.5);
+
+        // Badge periode di sisi kanan header
+        doc.setFillColor(...salesBlue);
+        const badgeText = periodLabel.toUpperCase();
+        const badgeW = Math.max(36, doc.getTextWidth(badgeText) + 10);
+        doc.roundedRect(pageW - 14 - badgeW - 4, 13.5, badgeW, 7, 3.5, 3.5, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(255, 255, 255);
+        doc.text(badgeText, pageW - 14 - 4 - badgeW / 2, 18.2, { align: 'center' });
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(...mutedGray);
+        doc.text(`Dicetak: ${printedAt}`, pageW - 18, 27.5, { align: 'right' });
+
+        // 1. Ringkasan Keuangan (2 kartu atas + 1 kartu penuh bawah)
+        let nextY = 40;
+        drawPdfSectionHeading(doc, '1. Ringkasan Keuangan', nextY, salesBlue);
+
+        const gap = 4;
+        const halfW = (contentW - gap) / 2;
+        const cardH = 25;
+        const row1Y = nextY + 3.5;
+
+        drawPdfSummaryCard(doc, {
+            x: 14, y: row1Y, w: halfW, h: cardH,
+            label: 'Total Penjualan',
+            value: formatRpRound(summary.totalPenjualan),
+            sub: `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
+            bg: salesBg, border: salesBorder, titleColor: salesText, subColor: [54, 87, 156]
+        });
+
+        drawPdfSummaryCard(doc, {
+            x: 14 + halfW + gap, y: row1Y, w: halfW, h: cardH,
+            label: 'Total Pembelian',
+            value: formatRpRound(summary.totalPembelian),
+            sub: `${summary.jumlahTransaksiPembelian} transaksi pembelian bulan ini`,
+            bg: purchBg, border: purchBorder, titleColor: purchText, subColor: [154, 77, 31]
+        });
+
+        const row2Y = row1Y + cardH + gap;
+        drawPdfSummaryCard(doc, {
+            x: 14, y: row2Y, w: contentW, h: cardH,
+            label: 'Total Keuntungan',
+            value: formatRpRound(summary.totalKeuntungan),
+            sub: `Akumulasi keuntungan bersih dari ${daily.length} hari aktif pada ${periodLabel}`,
+            bg: profitBg, border: profitBorder, titleColor: profitText, subColor: [37, 111, 67]
+        });
+
+        // 2. Keuntungan Harian
+        nextY = row2Y + cardH + 10;
+        drawPdfSectionHeading(doc, '2. Keuntungan Harian (Hari dengan Transaksi)', nextY, profitGreen);
+
+        const dailyTotalSales = daily.reduce((s, d) => s + d.penjualan, 0);
+        const dailyTotalPurchase = daily.reduce((s, d) => s + d.pembelian, 0);
+        const dailyTotalProfit = daily.reduce((s, d) => s + d.keuntungan, 0);
+
+        doc.autoTable({
+            startY: nextY + 3.5,
+            head: [['Tanggal', 'Penjualan', 'Pembelian', 'Keuntungan']],
+            body: daily.map((d) => [
+                formatDateOnly(d.tanggal),
+                formatRpRound(d.penjualan),
+                formatRpRound(d.pembelian),
+                formatRpRound(d.keuntungan)
+            ]),
+            foot: [[
+                `Total (${daily.length} hari aktif)`,
+                formatRpRound(dailyTotalSales),
+                formatRpRound(dailyTotalPurchase),
+                formatRpRound(dailyTotalProfit)
+            ]],
+            showFoot: 'lastPage',
+            theme: 'grid',
+            headStyles: { fillColor: profitGreen, textColor: 255, fontSize: 8.5, fontStyle: 'bold', cellPadding: 2.5 },
+            footStyles: { fillColor: profitBg, textColor: profitText, fontStyle: 'bold', fontSize: 8.5, cellPadding: 2.5 },
+            alternateRowStyles: { fillColor: profitAlt },
+            styles: { fontSize: 8.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2.2 },
+            columnStyles: {
+                1: { halign: 'right', textColor: salesText },
+                2: { halign: 'right', textColor: purchText },
+                3: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+            },
+            margin: { left: 14, right: 14, bottom: 16 }
+        });
+
+        // 3. Rincian Barang Penjualan
+        nextY = doc.lastAutoTable.finalY + 10;
+        if (nextY > 235) { doc.addPage(); nextY = 18; }
+        drawPdfSectionHeading(doc, '3. Rincian Barang Penjualan', nextY, salesBlue);
+
+        if (salesItems.length === 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(...mutedGray);
+            doc.text('Tidak ada penjualan barang pada bulan ini.', 14, nextY + 6);
+            nextY += 12;
+        } else {
+            const salesQty = salesItems.reduce((s, i) => s + i.jumlah, 0);
+            const salesSub = salesItems.reduce((s, i) => s + i.subtotal, 0);
+            const salesProfit = salesItems.reduce((s, i) => s + i.keuntungan, 0);
+
+            doc.autoTable({
+                startY: nextY + 3.5,
+                head: [['Tanggal', 'ID', 'Produk', 'Merek', 'Qty', 'Harga', 'Subtotal', 'Untung']],
+                body: salesItems.map((i) => [
+                    formatDateShort(i.tanggal),
+                    txCode(i.transaction_id),
+                    i.nama_produk,
+                    i.merek,
+                    String(i.jumlah),
+                    formatRpRound(i.harga_satuan),
+                    formatRpRound(i.subtotal),
+                    formatRpRound(i.keuntungan)
+                ]),
+                foot: [['Total', '', '', '', String(salesQty), '', formatRpRound(salesSub), formatRpRound(salesProfit)]],
+                showFoot: 'lastPage',
+                theme: 'grid',
+                headStyles: { fillColor: salesBlue, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: salesBg, textColor: salesText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: salesAlt },
+                styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
+                columnStyles: {
+                    4: { halign: 'right' },
+                    5: { halign: 'right' },
+                    6: { halign: 'right', textColor: salesText, fontStyle: 'bold' },
+                    7: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                },
+                margin: { left: 14, right: 14, bottom: 16 }
+            });
+            nextY = doc.lastAutoTable.finalY + 10;
+        }
+
+        // 4. Rincian Barang Pembelian
+        if (nextY > 235) { doc.addPage(); nextY = 18; }
+        drawPdfSectionHeading(doc, '4. Rincian Barang Pembelian', nextY, purchAmber);
+
+        if (purchaseItems.length === 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(...mutedGray);
+            doc.text('Tidak ada pembelian barang pada bulan ini.', 14, nextY + 6);
+        } else {
+            const purchaseQty = purchaseItems.reduce((s, i) => s + i.jumlah, 0);
+            const purchaseSub = purchaseItems.reduce((s, i) => s + i.subtotal, 0);
+
+            doc.autoTable({
+                startY: nextY + 3.5,
+                head: [['Tanggal', 'ID', 'Produk', 'Merek', 'Qty', 'Harga Beli', 'Subtotal']],
+                body: purchaseItems.map((i) => [
+                    formatDateShort(i.tanggal),
+                    txCode(i.transaction_id),
+                    i.nama_produk,
+                    i.merek,
+                    String(i.jumlah),
+                    formatRpRound(i.harga_satuan),
+                    formatRpRound(i.subtotal)
+                ]),
+                foot: [['Total', '', '', '', String(purchaseQty), '', formatRpRound(purchaseSub)]],
+                showFoot: 'lastPage',
+                theme: 'grid',
+                headStyles: { fillColor: purchAmber, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: purchBg, textColor: purchText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: purchAlt },
+                styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
+                columnStyles: {
+                    4: { halign: 'right' },
+                    5: { halign: 'right' },
+                    6: { halign: 'right', textColor: purchText, fontStyle: 'bold' }
+                },
+                margin: { left: 14, right: 14, bottom: 16 }
+            });
+        }
+
+        // Nomor halaman di footer setiap halaman
+        const pageCount = doc.internal.getNumberOfPages();
+        const pageH = doc.internal.pageSize.getHeight();
+        for (let p = 1; p <= pageCount; p++) {
+            doc.setPage(p);
+            doc.setDrawColor(...lineBorder);
+            doc.setLineWidth(0.25);
+            doc.line(14, pageH - 12, pageW - 14, pageH - 12);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(...mutedGray);
+            doc.text(`Toko VS Jaya | Laporan Keuangan ${periodLabel}`, 14, pageH - 7.5);
+            doc.text(`Halaman ${p} dari ${pageCount}`, pageW - 14, pageH - 7.5, { align: 'right' });
+        }
+
+        doc.save(`Laporan-Keuangan-Toko-VS-Jaya-${month}.pdf`);
+        showToast(`Laporan PDF ${periodLabel} berhasil diunduh.`, { type: 'success' });
+    } catch (err) {
+        console.error('PDF Export Error:', err);
+        showToast(`Gagal membuat PDF: ${err.message}`, { type: 'error' });
+    } finally {
+        btn.textContent = prevText;
+        btn.disabled = !currentReport;
     }
 }
 
@@ -1286,6 +1768,19 @@ function bindDashboardEvents() {
         }
         loadDashboard(start, end);
     });
+
+    $('btn-open-report').addEventListener('click', openReportModal);
+    $('report-filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        loadMonthlyReport(getSelectedReportMonth());
+    });
+    $('report-month').addEventListener('change', () => {
+        loadMonthlyReport(getSelectedReportMonth());
+    });
+    $('report-year').addEventListener('change', () => {
+        loadMonthlyReport(getSelectedReportMonth());
+    });
+    $('btn-export-pdf').addEventListener('click', exportReportPdf);
 }
 
 function init() {

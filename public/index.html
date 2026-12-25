@@ -4,376 +4,401 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Inventaris Toko VS Jaya</title>
+    <title>Ringkasan Penjualan | Toko VS Jaya</title>
+    <link rel="icon" href="data:,">
+    <link rel="preload" href="fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+    <script src="app.js" defer></script>
 </head>
 
 <body>
-    <div class="app-container">
-        <!-- Sidebar Navigation -->
-        <nav class="sidebar">
-            <h2 class="brand">Toko VS Jaya</h2>
-            <ul class="nav-links">
-                <li class="active" data-target="dashboard">📊 Dashboard</li>
-                <li data-target="items">📦 Stok Barang</li>
-                <li data-target="transactions">💰 Transaksi</li>
-            </ul>
-        </nav>
+    <a class="skip-link" href="#main">Lewati ke konten</a>
 
-        <!-- Main Content Area -->
-        <main class="content">
-            <!-- HEADER -->
-            <header>
-                <div class="search-bar">
-                    <input type="text" id="global-search" placeholder="Pencarian cepat nama barang...">
-                    <button class="btn-primary" id="btn-search">Cari</button>
+    <!-- Navigasi: bottom bar di mobile dan tablet, sidebar di desktop -->
+    <nav class="nav" aria-label="Menu utama">
+        <p class="nav-brand">Toko VS Jaya</p>
+        <ul class="nav-list">
+            <li><a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">Dashboard</a></li>
+            <li><a class="nav-item" href="#items" data-target="items">Stok Barang</a></li>
+            <li><a class="nav-item" href="#transactions" data-target="transactions">Transaksi</a></li>
+        </ul>
+    </nav>
+
+    <div class="shell">
+        <header class="topbar">
+            <h1 class="page-title" id="page-title">Ringkasan Penjualan</h1>
+            <form class="search" id="search-form" role="search">
+                <label class="sr-only" for="global-search">Cari nama barang</label>
+                <input type="search" id="global-search" placeholder="Cari nama barang" autocomplete="off">
+                <button type="submit" class="btn btn-primary" id="btn-search">Cari</button>
+            </form>
+        </header>
+
+        <main class="content" id="main">
+            <!-- Dashboard -->
+            <section id="dashboard" class="view is-active" aria-labelledby="dash-heading">
+                <h2 class="section-title" id="dash-heading">Penjualan Langsung</h2>
+                <div class="state state-error" id="dash-error" hidden></div>
+                <div class="kpi-grid" id="dash-kpis">
+                    <div class="kpi">
+                        <p class="kpi-label">Pemasukan Hari Ini</p>
+                        <p class="kpi-value tnum" id="dash-income-today">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Keuntungan Hari Ini</p>
+                        <p class="kpi-value tnum kpi-profit" id="dash-profit-today">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Pemasukan Bulan Ini</p>
+                        <p class="kpi-value tnum" id="dash-income-month">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Keuntungan Bulan Ini</p>
+                        <p class="kpi-value tnum kpi-profit" id="dash-profit-month">Rp 0</p>
+                    </div>
                 </div>
-            </header>
 
-            <!-- Dashboard View -->
-            <section id="dashboard" class="view active-view">
-                <div class="view-header">
-                    <h1>Ringkasan Penjualan</h1>
-                </div>
-
-                <h3 style="margin-bottom:15px; color:#334155;">Data Penjualan Langsung</h3>
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <h3>Pemasukan Hari Ini</h3>
-                        <p id="dash-income-today" class="amount">Rp 0</p>
-                    </div>
-                    <div class="stat-card">
-                        <h3>Keuntungan Hari Ini</h3>
-                        <p id="dash-profit-today" class="amount text-success">Rp 0</p>
-                    </div>
-                    <div class="stat-card">
-                        <h3>Pemasukan Bulan Ini</h3>
-                        <p id="dash-income-month" class="amount">Rp 0</p>
-                    </div>
-                    <div class="stat-card">
-                        <h3>Keuntungan Bulan Ini</h3>
-                        <p id="dash-profit-month" class="amount text-success">Rp 0</p>
-                    </div>
-                </div>
-
-                <div
-                    style="background:#f1f5f9; border:1px solid #cbd5e1; padding:20px; border-radius:8px; margin-top:30px;">
-                    <h3 style="margin-top:0; color:#334155;">Pencarian Kustom Berdasarkan Periode Waktu</h3>
-                    <div style="display:flex; gap:10px; align-items:center; margin-top:10px;">
-                        <input type="date" id="dash-start"
-                            style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                        <span>s/d</span>
-                        <input type="date" id="dash-end" style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                        <button class="btn-secondary" id="btn-filter-dash">Cari Penjualan</button>
-                    </div>
-                    <div class="stats-grid" style="margin-top:20px; display:none;" id="custom-filter-results">
-                        <div class="stat-card" style="background:#fff; border-color:#94a3b8;">
-                            <h3>Pemasukan (Periode Terpilih)</h3>
-                            <p id="dash-income-filter" class="amount text-primary">Rp 0</p>
+                <form class="panel" id="dash-filter-form">
+                    <h2 class="section-title">Penjualan per Periode</h2>
+                    <div class="filter-row">
+                        <div class="field">
+                            <label for="dash-start">Dari tanggal</label>
+                            <input type="date" id="dash-start">
                         </div>
-                        <div class="stat-card" style="background:#fff; border-color:#94a3b8;">
-                            <h3>Keuntungan Bersih (Periode Terpilih)</h3>
-                            <p id="dash-profit-filter" class="amount text-success">Rp 0</p>
+                        <div class="field">
+                            <label for="dash-end">Sampai tanggal</label>
+                            <input type="date" id="dash-end">
                         </div>
+                        <button type="submit" class="btn btn-secondary" id="btn-filter-dash">Tampilkan Penjualan</button>
                     </div>
-                </div>
-
-                <div style="margin-top:30px;">
-                    <h3 style="margin-bottom:15px; color:#334155;">Informasi Stok Menipis (Sisa &lt;= 3)</h3>
-                    <div class="table-container">
-                        <table class="data-table">
-                            <thead>
-                                <tr>
-                                    <th>Nama Produk</th>
-                                    <th>Merek</th>
-                                    <th>Harga Dasar</th>
-                                    <th>Stok Tersisa</th>
-                                </tr>
-                            </thead>
-                            <tbody id="low-stock-body">
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Items Inventory View -->
-            <section id="items" class="view">
-                <div class="view-header">
-                    <h1>Kelola Stok Barang</h1>
-                    <div
-                        style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center;">
-                        <button class="btn-primary" id="btn-add-item">+ Tambah Barang Baru</button>
-                        <div style="display:flex; gap:10px;">
-                            <input type="file" id="import-file" style="display: none;" accept=".csv, .xlsx, .xls">
-                            <button class="btn-secondary" id="btn-import"
-                                onclick="document.getElementById('import-file').click()">📥 Import Excel/CSV</button>
-                            <select id="sort-items" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-                                <option value="newest">Urutan Terbaru</option>
-                                <option value="stock-asc">Stok Terkecil</option>
-                                <option value="stock-desc">Stok Terbanyak</option>
-                            </select>
-                            <select id="filter-category"
-                                style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
-                                <option value="">Semua Jenis Produk</option>
-                                <option value="Lampu">Lampu</option>
-                                <option value="Stop Kontak">Stop Kontak</option>
-                                <option value="Steker">Steker</option>
-                                <option value="Kabel">Kabel</option>
-                                <option value="Lainnya">Lainnya</option>
-                            </select>
+                    <div class="kpi-grid kpi-grid-pair" id="custom-filter-results" hidden>
+                        <div class="kpi">
+                            <p class="kpi-label">Pemasukan (periode terpilih)</p>
+                            <p class="kpi-value tnum" id="dash-income-filter">Rp 0</p>
+                        </div>
+                        <div class="kpi">
+                            <p class="kpi-label">Keuntungan bersih (periode terpilih)</p>
+                            <p class="kpi-value tnum kpi-profit" id="dash-profit-filter">Rp 0</p>
                         </div>
                     </div>
-                </div>
+                </form>
 
-                <div class="table-container">
-                    <table class="data-table" id="items-table">
+                <div class="section-head">
+                    <h2 class="section-title">Stok Menipis</h2>
+                    <p class="meta">Sisa 3 atau kurang</p>
+                </div>
+                <div class="state" id="low-state" hidden></div>
+                <ul class="card-list" id="low-cards"></ul>
+                <div class="table-wrap" id="low-table-wrap">
+                    <table class="data-table">
+                        <caption class="sr-only">Barang dengan stok menipis</caption>
                         <thead>
                             <tr>
-                                <th>Gambar</th>
-                                <th>Nama Produk</th>
-                                <th>Jenis Produk</th>
-                                <th>Merek</th>
-                                <th>Stok</th>
-                                <th>Harga Dasar</th>
-                                <th>Harga Jual</th>
-                                <th>Aksi</th>
+                                <th scope="col">Nama Produk</th>
+                                <th scope="col">Merek</th>
+                                <th scope="col" class="num">Harga Dasar</th>
+                                <th scope="col" class="num">Stok</th>
                             </tr>
                         </thead>
-                        <tbody id="items-table-body">
-                            <!-- Items will be populated here by JS -->
-                        </tbody>
+                        <tbody id="low-stock-body"></tbody>
                     </table>
                 </div>
             </section>
 
-            <!-- Transactions View -->
-            <section id="transactions" class="view">
-                <div class="view-header">
-                    <h1>Kasir & Histori Transaksi</h1>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        <label>Pencarian Histori:</label>
-                        <input type="date" id="txlist-start"
-                            style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                        <span>s/d</span>
-                        <input type="date" id="txlist-end"
-                            style="padding:8px; border:1px solid #ccc; border-radius:4px;">
-                        <button class="btn-secondary" id="btn-filter-txlist">Filter Histori</button>
+            <!-- Stok Barang -->
+            <section id="items" class="view" aria-labelledby="items-heading">
+                <h2 class="sr-only" id="items-heading">Daftar barang</h2>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-primary" id="btn-add-item">Tambah Barang</button>
+                    <button type="button" class="btn btn-secondary" id="btn-import">Import Excel/CSV</button>
+                    <input type="file" id="import-file" accept=".csv, .xlsx, .xls" hidden>
+                </div>
+
+                <div class="filters">
+                    <div class="field field-sort">
+                        <label for="sort-items">Urutkan</label>
+                        <select id="sort-items">
+                            <option value="newest">Terbaru</option>
+                            <option value="stock-asc">Stok terkecil</option>
+                            <option value="stock-desc">Stok terbanyak</option>
+                        </select>
+                    </div>
+                    <div class="field field-chips">
+                        <span class="field-label" id="chips-label">Jenis produk</span>
+                        <div class="chip-row" id="category-chips" role="group" aria-labelledby="chips-label"></div>
                     </div>
                 </div>
 
-                <div style="margin-bottom: 20px; display: flex; gap: 10px;">
-                    <button class="btn-danger" id="btn-new-purchase">Catat Beli (Restock)</button>
-                    <button class="btn-primary" id="btn-new-sale">Catat Penjualan</button>
+                <div class="summary-row">
+                    <p class="meta" id="items-summary" aria-live="polite"></p>
+                    <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filter" hidden>Reset Filter</button>
                 </div>
-                <div class="table-container">
-                    <table class="data-table">
+
+                <div class="state" id="items-state" hidden></div>
+                <ul class="card-list" id="items-cards"></ul>
+                <div class="table-wrap" id="items-table-wrap">
+                    <table class="data-table" id="items-table">
+                        <caption class="sr-only">Daftar barang</caption>
                         <thead>
                             <tr>
-                                <th>ID Transaksi</th>
-                                <th>Tanggal</th>
-                                <th>Jenis Transaksi</th>
-                                <th>Total Nilai (Rp)</th>
-                                <th>Aksi</th>
+                                <th scope="col">Produk</th>
+                                <th scope="col">Jenis Produk</th>
+                                <th scope="col">Merek</th>
+                                <th scope="col" class="num">Stok</th>
+                                <th scope="col" class="num">Harga Dasar</th>
+                                <th scope="col" class="num">Harga Jual</th>
+                                <th scope="col">Aksi</th>
                             </tr>
                         </thead>
-                        <tbody id="transactions-table-body">
-                            <!-- Transactions populated by JS -->
-                        </tbody>
+                        <tbody id="items-table-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Transaksi -->
+            <section id="transactions" class="view" aria-labelledby="tx-heading">
+                <h2 class="sr-only" id="tx-heading">Kasir dan histori transaksi</h2>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-primary" id="btn-new-sale">Catat Penjualan</button>
+                    <button type="button" class="btn btn-secondary" id="btn-new-purchase">Catat Beli (Restock)</button>
+                </div>
+
+                <form class="panel" id="txlist-form">
+                    <h2 class="section-title">Histori Transaksi</h2>
+                    <div class="filter-row">
+                        <div class="field">
+                            <label for="txlist-start">Dari tanggal</label>
+                            <input type="date" id="txlist-start">
+                        </div>
+                        <div class="field">
+                            <label for="txlist-end">Sampai tanggal</label>
+                            <input type="date" id="txlist-end">
+                        </div>
+                        <button type="submit" class="btn btn-secondary" id="btn-filter-txlist">Filter Histori</button>
+                    </div>
+                </form>
+
+                <div class="state" id="tx-state" hidden></div>
+                <ul class="card-list" id="tx-cards"></ul>
+                <div class="table-wrap" id="tx-table-wrap">
+                    <table class="data-table">
+                        <caption class="sr-only">Histori transaksi</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">ID Transaksi</th>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Jenis</th>
+                                <th scope="col" class="num">Total Nilai</th>
+                                <th scope="col">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactions-table-body"></tbody>
                     </table>
                 </div>
             </section>
         </main>
     </div>
 
-    <!-- Modals (Hidden by default) -->
-    <!-- Item Modal -->
-    <div class="modal-overlay" id="item-modal">
-        <div class="modal-content">
-            <h2 id="item-modal-title">Tambah Barang</h2>
-            <form id="item-form">
+    <div class="toast-region" id="toast-region" aria-live="polite"></div>
+
+    <!-- Form barang -->
+    <dialog class="modal" id="item-modal" aria-labelledby="item-modal-title">
+        <form class="modal-form" id="item-form">
+            <div class="modal-head">
+                <h2 id="item-modal-title">Tambah Barang Baru</h2>
+            </div>
+            <div class="modal-body">
                 <input type="hidden" id="item-id">
 
-                <div class="form-group">
-                    <label>Nama Produk (Bisa diisi keterangan juga) *</label>
+                <div class="field">
+                    <label for="item-nama">Nama Produk *</label>
                     <input type="text" id="item-nama" required>
+                    <p class="hint">Boleh ditambah keterangan, misalnya ukuran atau warna.</p>
                 </div>
 
                 <div class="form-row">
-                    <div class="form-group">
-                        <label>Jenis Produk *</label>
-                        <div style="display:flex; gap:8px;">
-                            <select id="item-kategori" required style="flex:1;">
+                    <div class="field">
+                        <label for="item-kategori" id="item-kategori-label">Jenis Produk *</label>
+                        <div class="field-inline">
+                            <select id="item-kategori" required>
                                 <option value="Lampu">Lampu</option>
                                 <option value="Stop Kontak">Stop Kontak</option>
                                 <option value="Steker">Steker</option>
                                 <option value="Kabel">Kabel</option>
                                 <option value="Lainnya">Lainnya</option>
                             </select>
-                            <input type="text" id="item-kategori-baru" style="display:none; flex:1;"
-                                placeholder="Nama Kategori Baru">
-                            <button type="button" class="btn-secondary" id="btn-toggle-kategori"
-                                style="width: auto; padding: 0 10px;" title="Tambah Kategori Custom Bebas">+
-                                Tambah</button>
+                            <input type="text" id="item-kategori-baru" placeholder="Nama kategori baru"
+                                aria-labelledby="item-kategori-label" hidden>
+                            <button type="button" class="btn btn-secondary" id="btn-toggle-kategori">Kategori Baru</button>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label>Merek</label>
+                    <div class="field">
+                        <label for="item-merk">Merek</label>
                         <input type="text" id="item-merk">
                     </div>
                 </div>
 
                 <div class="form-row">
-                    <div class="form-group">
-                        <label>Harga Beli *</label>
-                        <input type="number" id="item-harga-beli" min="0" required>
+                    <div class="field">
+                        <label for="item-harga-beli">Harga Beli *</label>
+                        <input type="number" id="item-harga-beli" min="0" inputmode="numeric" required>
                     </div>
-                    <div class="form-group">
-                        <label>Harga Jual *</label>
-                        <input type="number" id="item-harga-jual" min="0" required>
+                    <div class="field">
+                        <label for="item-harga-jual">Harga Jual *</label>
+                        <input type="number" id="item-harga-jual" min="0" inputmode="numeric" required>
                     </div>
                 </div>
 
                 <div class="form-row">
-                    <div class="form-group">
-                        <label>Stok Awal</label>
-                        <input type="number" id="item-stok" min="0" value="0">
+                    <div class="field">
+                        <label for="item-stok">Stok Awal</label>
+                        <input type="number" id="item-stok" min="0" value="0" inputmode="numeric">
                     </div>
-                    <div class="form-group">
-                        <label>Gambar Barang</label>
+                    <div class="field">
+                        <label for="item-image">Gambar Barang</label>
                         <input type="file" id="item-image" accept="image/*">
                     </div>
                 </div>
 
-                <div id="dynamic-specs-container"
-                    style="background:#f1f5f9; padding:15px; border-radius:6px; margin-bottom:15px;">
-                    <p style="font-size:0.9rem; color:#64748b; margin-bottom:10px;">Spesifikasi Tambahan (Otomatis
-                        berdasarkan Kategori)</p>
+                <fieldset class="specs" id="dynamic-specs-container">
+                    <legend>Spesifikasi tambahan (menyesuaikan jenis produk)</legend>
                     <div id="dynamic-specs-fields">
-                        <span style="font-size:0.8rem;">Pilih kategori terlebih dahulu...</span>
+                        <p class="meta">Pilih jenis produk terlebih dahulu.</p>
                     </div>
-                </div>
-
-                <div class="modal-actions">
-                    <button type="button" class="btn-secondary btn-close-modal">Batal</button>
-                    <button type="submit" class="btn-primary">Simpan</button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- Transaction Modal -->
-    <div class="modal-overlay" id="tx-modal">
-        <div class="modal-content tx-modal-content">
-            <h2 id="tx-modal-title">Buat Transaksi</h2>
-            <div style="margin-bottom:15px;">
-                <label style="display:block; margin-bottom:5px; font-weight:500;">Waktu Transaksi</label>
-                <input type="datetime-local" id="tx-date"
-                    style="padding:8px; border:1px solid #ccc; border-radius:4px; width:100%;" required>
+                </fieldset>
             </div>
-            <div class="tx-layout">
-                <div class="tx-left">
-                    <div class="form-group">
-                        <input type="text" id="tx-item-search" placeholder="Cari barang untuk ditambahkan...">
-                    </div>
-                    <div class="tx-search-results" id="tx-search-results">
-                        <!-- Search results for items -->
-                    </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close>Batal</button>
+                <button type="submit" class="btn btn-primary">Simpan</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- Transaksi -->
+    <dialog class="modal modal-wide" id="tx-modal" aria-labelledby="tx-modal-title">
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="tx-modal-title">Catat Penjualan</h2>
+            </div>
+            <div class="modal-body">
+                <div class="field">
+                    <label for="tx-date">Waktu Transaksi</label>
+                    <input type="datetime-local" id="tx-date" required>
                 </div>
-                <div class="tx-right">
-                    <div style="width: 100%; overflow-x: auto; margin-bottom: 20px;">
-                        <table class="tx-cart-table"
-                            style="width:100%; text-align:left; border-collapse: collapse; min-width: 450px;">
-                            <thead style="border-bottom: 2px solid #e2e8f0;">
-                                <tr>
-                                    <th style="padding:10px;">Barang</th>
-                                    <th>Harga</th>
-                                    <th>Qty</th>
-                                    <th>Subtotal</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody id="tx-cart-body">
-                                <!-- Cart Items -->
-                            </tbody>
-                        </table>
+                <div class="tx-layout">
+                    <div class="tx-left">
+                        <div class="field">
+                            <label for="tx-item-search">Cari barang</label>
+                            <input type="search" id="tx-item-search" placeholder="Ketik minimal 2 huruf" autocomplete="off" autofocus>
+                        </div>
+                        <ul class="result-list" id="tx-search-results"></ul>
                     </div>
-                    <div class="tx-summary">
-                        <h3>Total: <span id="tx-total">Rp 0</span></h3>
-                        <input type="hidden" id="tx-type" value="PENJUALAN">
-                        <button class="btn-primary w-100 mt-2" id="btn-submit-tx">Selesaikan Transaksi</button>
+                    <div class="tx-right">
+                        <h3 class="section-title">Keranjang</h3>
+                        <ul class="cart-list" id="tx-cart-body"></ul>
                     </div>
                 </div>
             </div>
-            <div style="text-align:right; margin-top:20px;">
-                <button class="btn-secondary btn-close-modal">Batal</button>
+            <div class="modal-foot modal-foot-tx">
+                <p class="tx-total">Total <strong class="tnum" id="tx-total">Rp 0</strong></p>
+                <input type="hidden" id="tx-type" value="PENJUALAN">
+                <button type="button" class="btn btn-secondary" data-close>Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-submit-tx">Selesaikan Transaksi</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <div class="modal-overlay" id="tx-detail-modal">
-        <div class="modal-content" style="width: 700px;">
-            <h2 id="tx-detail-title">Detail Transaksi</h2>
-            <table class="data-table mt-2">
-                <thead>
-                    <tr>
-                        <th>Barang</th>
-                        <th>Merek</th>
-                        <th>Qty</th>
-                        <th>Harga Saat Transaksi</th>
-                        <th>Keuntungan</th>
-                    </tr>
-                </thead>
-                <tbody id="tx-detail-body"></tbody>
-            </table>
-            <div class="modal-actions">
-                <button type="button" class="btn-secondary btn-close-modal">Tutup</button>
+    <!-- Detail transaksi -->
+    <dialog class="modal modal-md" id="tx-detail-modal" aria-labelledby="tx-detail-title" data-backdrop-close>
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="tx-detail-title">Detail Transaksi</h2>
+            </div>
+            <div class="modal-body">
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Barang</th>
+                                <th scope="col">Merek</th>
+                                <th scope="col" class="num">Jumlah</th>
+                                <th scope="col" class="num">Harga Saat Transaksi</th>
+                                <th scope="col" class="num">Keuntungan</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tx-detail-body"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close>Tutup</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <!-- Item History Modal -->
-    <div class="modal-overlay" id="item-history-modal">
-        <div class="modal-content">
-            <h2 id="item-history-title">Histori Harga Dasar</h2>
-            <table class="data-table mt-2">
-                <thead>
-                    <tr>
-                        <th>Tanggal Pembelian</th>
-                        <th>Qty Masuk</th>
-                        <th>Harga Beli Saat Itu</th>
-                    </tr>
-                </thead>
-                <tbody id="item-history-body"></tbody>
-            </table>
-            <div class="modal-actions">
-                <button type="button" class="btn-secondary btn-close-modal">Tutup</button>
+    <!-- Histori harga barang -->
+    <dialog class="modal modal-md" id="item-history-modal" aria-labelledby="item-history-title" data-backdrop-close>
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="item-history-title">Histori Harga Dasar</h2>
+            </div>
+            <div class="modal-body">
+                <div class="table-scroll">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Tanggal Pembelian</th>
+                                <th scope="col" class="num">Jumlah Masuk</th>
+                                <th scope="col" class="num">Harga Beli Saat Itu</th>
+                            </tr>
+                        </thead>
+                        <tbody id="item-history-body"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close>Tutup</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <!-- Quick Restock Confirmation Prompt Modal -->
-    <div class="modal-overlay" id="restock-prompt-modal">
-        <div class="modal-content" style="max-width: 480px; text-align: center;">
-            <div style="font-size: 2.8rem; margin-bottom: 8px;">⚠️</div>
-            <h2 id="restock-prompt-title" style="color: #b91c1c; margin-bottom: 8px;">Stok Tidak Mencukupi</h2>
-            <p id="restock-prompt-message" style="color: var(--text-light); font-size: 0.95rem; line-height: 1.5; margin-bottom: 16px;">
-                Stok barang ini tidak mencukupi untuk dicatat sebagai penjualan. Apakah Anda ingin langsung menambah stok (Restock) sekarang?
-            </p>
-            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 12px; margin-bottom: 20px; text-align: left;">
-                <div style="font-weight: 600; color: #991b1b;" id="restock-prompt-item-name">-</div>
-                <div style="font-size: 0.85rem; color: #b91c1c; margin-top: 4px;" id="restock-prompt-stock-info">Sisa Stok: 0</div>
+    <!-- Konfirmasi restock cepat -->
+    <dialog class="modal modal-sm" id="restock-prompt-modal" aria-labelledby="restock-prompt-title">
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="restock-prompt-title">Stok Tidak Mencukupi</h2>
             </div>
-            <div class="modal-actions" style="justify-content: center; gap: 12px;">
-                <button type="button" class="btn-secondary btn-close-modal" id="btn-cancel-restock">Batal</button>
-                <button type="button" class="btn-primary" id="btn-confirm-restock" style="background: #16a34a;">📦 Ya, Restock Sekarang</button>
+            <div class="modal-body">
+                <p id="restock-prompt-message">Stok barang tidak mencukupi untuk dicatat sebagai penjualan. Buka halaman
+                    <strong>Restock / Beli Barang</strong> untuk produk ini?</p>
+                <div class="callout callout-danger">
+                    <p class="callout-title" id="restock-prompt-item-name">-</p>
+                    <p id="restock-prompt-stock-info">Sisa stok: 0</p>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close id="btn-cancel-restock">Batal</button>
+                <button type="button" class="btn btn-primary" id="btn-confirm-restock">Restock Sekarang</button>
             </div>
         </div>
-    </div>
+    </dialog>
 
-    <script src="app.js"></script>
+    <!-- Konfirmasi umum -->
+    <dialog class="modal modal-sm" id="confirm-modal" aria-labelledby="confirm-title">
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="confirm-title">Konfirmasi</h2>
+            </div>
+            <div class="modal-body">
+                <p id="confirm-message"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" id="confirm-cancel">Batal</button>
+                <button type="button" class="btn btn-primary" id="confirm-ok">Ya</button>
+            </div>
+        </div>
+    </dialog>
 </body>
 
 </html>

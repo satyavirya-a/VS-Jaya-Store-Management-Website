@@ -51,6 +51,19 @@ const initializeDB = async () => {
             harga_satuan INTEGER NOT NULL,
             keuntungan INTEGER DEFAULT 0
         )`);
+        await pool.query(`CREATE TABLE IF NOT EXISTS digital_sales (
+            id SERIAL PRIMARY KEY,
+            jenis_produk TEXT NOT NULL CHECK (jenis_produk IN ('TOKEN_LISTRIK', 'PULSA', 'DANA')),
+            nominal INTEGER NOT NULL DEFAULT 0 CHECK (nominal >= 0),
+            tujuan TEXT DEFAULT '-',
+            harga_modal INTEGER NOT NULL CHECK (harga_modal >= 0),
+            harga_jual INTEGER NOT NULL CHECK (harga_jual >= 0),
+            keuntungan INTEGER NOT NULL,
+            catatan TEXT DEFAULT '',
+            tanggal TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_digital_sales_tanggal ON digital_sales (tanggal DESC)`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_digital_sales_jenis ON digital_sales (jenis_produk)`);
         console.log("Connected to Supabase PostgreSQL.");
     } catch (err) {
         console.error("Failed to connect to DB:", err.message);

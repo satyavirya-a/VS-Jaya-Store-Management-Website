@@ -435,7 +435,8 @@ async function loadMonthlyReport(month) {
     setReportState('loading');
     try {
         const data = await fetchJson(`/api/reports/monthly?month=${encodeURIComponent(month)}`);
-        const hasTx = data.daily.length > 0 || data.salesItems.length > 0 || data.purchaseItems.length > 0;
+        const digitalRows = Array.isArray(data.digitalSales) ? data.digitalSales : [];
+        const hasTx = data.daily.length > 0 || data.salesItems.length > 0 || data.purchaseItems.length > 0 || digitalRows.length > 0;
         if (!hasTx) {
             setReportState('empty', {
                 title: `Belum ada transaksi pada ${formatMonthLabel(month)}`,
@@ -459,8 +460,14 @@ async function loadMonthlyReport(month) {
 
 function renderMonthlyReport(data) {
     const { summary, daily, salesItems, purchaseItems, month } = data;
+    const digitalRows = Array.isArray(data.digitalSales) ? data.digitalSales : [];
+    const digCount = Number(summary.jumlahTransaksiDigital) || digitalRows.length;
+    const physCount = Math.max(0, (Number(summary.jumlahTransaksiPenjualan) || 0) - digCount);
+
     $('report-total-sales').textContent = formatRpRound(summary.totalPenjualan);
-    $('report-count-sales').textContent = `Total penjualan (${summary.jumlahTransaksiPenjualan} transaksi)`;
+    $('report-count-sales').textContent = digCount > 0
+        ? `${summary.jumlahTransaksiPenjualan} transaksi (${physCount} barang, ${digCount} digital)`
+        : `Total penjualan (${summary.jumlahTransaksiPenjualan} transaksi)`;
     $('report-total-purchase').textContent = formatRpRound(summary.totalPembelian);
     $('report-count-purchase').textContent = `Total pembelian (${summary.jumlahTransaksiPembelian} transaksi)`;
     $('report-total-profit').textContent = formatRpRound(summary.totalKeuntungan);
@@ -507,6 +514,33 @@ function renderMonthlyReport(data) {
                 <td></td>
                 <td class="num">${formatRpRound(salesSub)}</td>
                 <td class="num">${formatRpRound(salesProfit)}</td>
+            </tr>`;
+    }
+
+    if (digitalRows.length === 0) {
+        $('report-digital-body').innerHTML = '<tr><td colspan="8">Tidak ada penjualan produk digital pada bulan ini.</td></tr>';
+    } else {
+        const digNominal = digitalRows.reduce((s, d) => s + d.nominal, 0);
+        const digModal = digitalRows.reduce((s, d) => s + d.harga_modal, 0);
+        const digJual = digitalRows.reduce((s, d) => s + d.harga_jual, 0);
+        const digProfit = digitalRows.reduce((s, d) => s + d.keuntungan, 0);
+        $('report-digital-body').innerHTML = digitalRows.map((d) => `
+            <tr>
+                <td>${esc(formatDateShort(d.tanggal))}</td>
+                <td class="tnum">${digitalCode(d.id)}</td>
+                <td>${esc(digitalTypeLabel(d.jenis_produk))}</td>
+                <td>${esc(d.tujuan || '-')}</td>
+                <td class="num">${formatRpRound(d.nominal)}</td>
+                <td class="num">${formatRpRound(d.harga_modal)}</td>
+                <td class="num report-val-digital">${formatRpRound(d.harga_jual)}</td>
+                <td class="num ${d.keuntungan > 0 ? 'report-val-profit' : ''}">${formatRpRound(d.keuntungan)}</td>
+            </tr>`).join('') + `
+            <tr class="table-total-row">
+                <td colspan="4">Total Produk Digital (${digitalRows.length} transaksi)</td>
+                <td class="num">${formatRpRound(digNominal)}</td>
+                <td class="num">${formatRpRound(digModal)}</td>
+                <td class="num">${formatRpRound(digJual)}</td>
+                <td class="num">${formatRpRound(digProfit)}</td>
             </tr>`;
     }
 
@@ -581,6 +615,9 @@ function exportReportPdf() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const { summary, daily, salesItems, purchaseItems, month } = currentReport;
+        const digitalRows = Array.isArray(currentReport.digitalSales) ? currentReport.digitalSales : [];
+        const digCount = Number(summary.jumlahTransaksiDigital) || digitalRows.length;
+        const physCount = Math.max(0, (Number(summary.jumlahTransaksiPenjualan) || 0) - digCount);
         const periodLabel = formatMonthLabel(month);
         const printedAt = formatDateShort(new Date());
         const pageW = doc.internal.pageSize.getWidth();
@@ -595,6 +632,11 @@ function exportReportPdf() {
         const salesBg = [238, 244, 255];
         const salesBorder = [210, 226, 255];
         const salesAlt = [248, 251, 255];
+
+        const digSky = [3, 105, 161];
+        const digText = [7, 89, 133];
+        const digBg = [240, 249, 255];
+        const digAlt = [248, 252, 255];
 
         const purchAmber = [180, 83, 9];
         const purchText = [154, 52, 18];
@@ -655,7 +697,9 @@ function exportReportPdf() {
             x: 14, y: row1Y, w: halfW, h: cardH,
             label: 'Total Penjualan',
             value: formatRpRound(summary.totalPenjualan),
-            sub: `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
+            sub: digCount > 0
+                ? `${summary.jumlahTransaksiPenjualan} transaksi (${physCount} barang, ${digCount} digital)`
+                : `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
             bg: salesBg, border: salesBorder, titleColor: salesText, subColor: [54, 87, 156]
         });
 
@@ -760,9 +804,65 @@ function exportReportPdf() {
             nextY = doc.lastAutoTable.finalY + 10;
         }
 
-        // 4. Rincian Barang Pembelian
+        // 4. Rincian Penjualan Produk Digital
         if (nextY > 235) { doc.addPage(); nextY = 18; }
-        drawPdfSectionHeading(doc, '4. Rincian Barang Pembelian', nextY, purchAmber);
+        drawPdfSectionHeading(doc, '4. Rincian Penjualan Produk Digital', nextY, digSky);
+
+        if (digitalRows.length === 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(...mutedGray);
+            doc.text('Tidak ada penjualan produk digital pada bulan ini.', 14, nextY + 6);
+            nextY += 12;
+        } else {
+            const digNominal = digitalRows.reduce((s, d) => s + d.nominal, 0);
+            const digModal = digitalRows.reduce((s, d) => s + d.harga_modal, 0);
+            const digJual = digitalRows.reduce((s, d) => s + d.harga_jual, 0);
+            const digProfit = digitalRows.reduce((s, d) => s + d.keuntungan, 0);
+
+            doc.autoTable({
+                startY: nextY + 3.5,
+                head: [['Tanggal', 'ID', 'Jenis', 'Tujuan', 'Nominal', 'Modal', 'Jual', 'Untung']],
+                body: digitalRows.map((d) => [
+                    formatDateShort(d.tanggal),
+                    digitalCode(d.id),
+                    digitalTypeLabel(d.jenis_produk),
+                    d.tujuan || '-',
+                    formatRpRound(d.nominal),
+                    formatRpRound(d.harga_modal),
+                    formatRpRound(d.harga_jual),
+                    formatRpRound(d.keuntungan)
+                ]),
+                foot: [[
+                    `Total (${digitalRows.length} tx)`,
+                    '',
+                    '',
+                    '',
+                    formatRpRound(digNominal),
+                    formatRpRound(digModal),
+                    formatRpRound(digJual),
+                    formatRpRound(digProfit)
+                ]],
+                showFoot: 'lastPage',
+                theme: 'grid',
+                headStyles: { fillColor: digSky, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: digBg, textColor: digText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: digAlt },
+                styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
+                columnStyles: {
+                    4: { halign: 'right' },
+                    5: { halign: 'right' },
+                    6: { halign: 'right', textColor: digText, fontStyle: 'bold' },
+                    7: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                },
+                margin: { left: 14, right: 14, bottom: 16 }
+            });
+            nextY = doc.lastAutoTable.finalY + 10;
+        }
+
+        // 5. Rincian Barang Pembelian
+        if (nextY > 235) { doc.addPage(); nextY = 18; }
+        drawPdfSectionHeading(doc, '5. Rincian Barang Pembelian', nextY, purchAmber);
 
         if (purchaseItems.length === 0) {
             doc.setFont('helvetica', 'normal');

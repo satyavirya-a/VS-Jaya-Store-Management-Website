@@ -51,6 +51,19 @@ const initializeDB = async () => {
             harga_satuan INTEGER NOT NULL,
             keuntungan INTEGER DEFAULT 0
         )`);
+        await pool.query(`CREATE TABLE IF NOT EXISTS digital_sales (
+            id SERIAL PRIMARY KEY,
+            jenis_produk TEXT NOT NULL CHECK (jenis_produk IN ('TOKEN_LISTRIK', 'PULSA', 'DANA')),
+            nominal INTEGER NOT NULL DEFAULT 0 CHECK (nominal >= 0),
+            tujuan TEXT DEFAULT '-',
+            harga_modal INTEGER NOT NULL CHECK (harga_modal >= 0),
+            harga_jual INTEGER NOT NULL CHECK (harga_jual >= 0),
+            keuntungan INTEGER NOT NULL,
+            catatan TEXT DEFAULT '',
+            tanggal TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_digital_sales_tanggal ON digital_sales (tanggal DESC)`);
+        await pool.query(`CREATE INDEX IF NOT EXISTS idx_digital_sales_jenis ON digital_sales (jenis_produk)`);
         console.log("Connected to Supabase PostgreSQL.");
     } catch (err) {
         console.error("Failed to connect to DB:", err.message);
@@ -313,6 +326,161 @@ app.delete('/api/transactions/:id', async (req, res) => {
     } finally { client.release(); }
 });
 
+// APIs: Digital Product Sales (Token Listrik, Pulsa, DANA)
+const DIGITAL_PRODUCT_TYPES = ['TOKEN_LISTRIK', 'PULSA', 'DANA'];
+
+function validateDigitalPayload(body = {}) {
+    const jenis_produk = String(body.jenis_produk || '').trim().toUpperCase();
+    if (!DIGITAL_PRODUCT_TYPES.includes(jenis_produk)) {
+        return { error: 'Jenis produk digital tidak valid. Pilih Token Listrik, Pulsa, atau DANA.' };
+    }
+
+    const parseNonNegInt = (val) => {
+        if (val === undefined || val === null || String(val).trim() === '') return null;
+        const num = Number(val);
+        return Number.isInteger(num) && num >= 0 ? num : null;
+    };
+
+    const nominal = parseNonNegInt(body.nominal);
+    if (nominal === null) {
+        return { error: 'Nominal harus berupa angka bulat minimal 0.' };
+    }
+
+    const harga_modal = parseNonNegInt(body.harga_modal);
+    if (harga_modal === null) {
+        return { error: 'Harga modal harus berupa angka bulat minimal 0.' };
+    }
+
+    const harga_jual = parseNonNegInt(body.harga_jual);
+    if (harga_jual === null) {
+        return { error: 'Harga jual harus berupa angka bulat minimal 0.' };
+    }
+
+    let tanggalFormatted;
+    if (body.tanggal && String(body.tanggal).trim() !== '') {
+        const raw = String(body.tanggal).trim().replace('T', ' ');
+        const normalized = raw.length <= 16 ? `${raw}:00` : raw.substring(0, 19);
+        if (Number.isNaN(new Date(normalized.replace(' ', 'T')).getTime())) {
+            return { error: 'Format waktu transaksi tidak valid.' };
+        }
+        tanggalFormatted = normalized;
+    } else {
+        tanggalFormatted = new Date(Date.now() + 7 * 3600 * 1000).toISOString().replace('T', ' ').substring(0, 19);
+    }
+
+    const tujuan = String(body.tujuan || '').trim() || '-';
+    const catatan = String(body.catatan || '').trim();
+    const keuntungan = harga_jual - harga_modal;
+
+    return {
+        data: {
+            jenis_produk,
+            nominal,
+            tujuan,
+            harga_modal,
+            harga_jual,
+            keuntungan,
+            catatan,
+            tanggal: tanggalFormatted
+        }
+    };
+}
+
+app.get('/api/digital-sales', async (req, res) => {
+    const { start, end, jenis } = req.query;
+    try {
+        const conditions = [];
+        const params = [];
+
+        if (start && end) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end)) {
+                return res.status(400).json({ error: 'Format tanggal filter tidak valid. Gunakan YYYY-MM-DD.' });
+            }
+            params.push(start, end);
+            conditions.push(`DATE(tanggal) >= $${params.length - 1} AND DATE(tanggal) <= $${params.length}`);
+        } else {
+            conditions.push(`DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
+        }
+
+        if (jenis) {
+            const jenisUpper = String(jenis).trim().toUpperCase();
+            if (!DIGITAL_PRODUCT_TYPES.includes(jenisUpper)) {
+                return res.status(400).json({ error: 'Filter jenis produk digital tidak valid.' });
+            }
+            params.push(jenisUpper);
+            conditions.push(`jenis_produk = $${params.length}`);
+        }
+
+        const sql = `SELECT * FROM digital_sales WHERE ${conditions.join(' AND ')} ORDER BY tanggal DESC, id DESC`;
+        const result = await pool.query(sql, params);
+        res.json(result.rows);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/digital-sales', async (req, res) => {
+    const validated = validateDigitalPayload(req.body);
+    if (validated.error) return res.status(400).json({ error: validated.error });
+
+    const { jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal } = validated.data;
+    try {
+        const result = await pool.query(
+            `INSERT INTO digital_sales (jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             RETURNING *`,
+            [jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal]
+        );
+        res.status(201).json({ success: true, data: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.put('/api/digital-sales/:id', async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isInteger(saleId) || saleId <= 0) {
+        return res.status(400).json({ error: 'ID transaksi produk digital tidak valid.' });
+    }
+
+    const validated = validateDigitalPayload(req.body);
+    if (validated.error) return res.status(400).json({ error: validated.error });
+
+    const { jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal } = validated.data;
+    try {
+        const result = await pool.query(
+            `UPDATE digital_sales
+             SET jenis_produk = $1, nominal = $2, tujuan = $3, harga_modal = $4, harga_jual = $5, keuntungan = $6, catatan = $7, tanggal = $8
+             WHERE id = $9
+             RETURNING *`,
+            [jenis_produk, nominal, tujuan, harga_modal, harga_jual, keuntungan, catatan, tanggal, saleId]
+        );
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Transaksi produk digital tidak ditemukan.' });
+        }
+        res.json({ success: true, data: result.rows[0] });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.delete('/api/digital-sales/:id', async (req, res) => {
+    const saleId = Number(req.params.id);
+    if (!Number.isInteger(saleId) || saleId <= 0) {
+        return res.status(400).json({ error: 'ID transaksi produk digital tidak valid.' });
+    }
+
+    try {
+        const result = await pool.query('DELETE FROM digital_sales WHERE id = $1 RETURNING id', [saleId]);
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Transaksi produk digital tidak ditemukan.' });
+        }
+        res.json({ success: true, deleted: true });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
 // Dashboard
 app.get('/api/dashboard', async (req, res) => {
     const { start, end } = req.query;
@@ -320,23 +488,39 @@ app.get('/api/dashboard', async (req, res) => {
         const results = { profitHariIni:0, pemasukanHariIni:0, profitBulanIni:0, pemasukanBulanIni:0, profitFilter:0, pemasukanFilter:0 };
         
         let hp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
-        results.profitHariIni = hp.rows[0].total || 0;
-        
         let hm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE`);
-        results.pemasukanHariIni = hm.rows[0].total || 0;
-        
         let bmp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND EXTRACT(MONTH FROM t.tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE) AND EXTRACT(YEAR FROM t.tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)`);
-        results.profitBulanIni = bmp.rows[0].total || 0;
-        
         let bm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND EXTRACT(MONTH FROM t.tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE) AND EXTRACT(YEAR FROM t.tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)`);
-        results.pemasukanBulanIni = bm.rows[0].total || 0;
+
+        const digRes = await pool.query(`
+            SELECT
+                COALESCE(SUM(harga_jual) FILTER (WHERE DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE), 0) AS pemasukan_hari_ini,
+                COALESCE(SUM(keuntungan) FILTER (WHERE DATE(tanggal) = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE), 0) AS profit_hari_ini,
+                COALESCE(SUM(harga_jual) FILTER (
+                    WHERE EXTRACT(MONTH FROM tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                      AND EXTRACT(YEAR FROM tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                ), 0) AS pemasukan_bulan_ini,
+                COALESCE(SUM(keuntungan) FILTER (
+                    WHERE EXTRACT(MONTH FROM tanggal) = EXTRACT(MONTH FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                      AND EXTRACT(YEAR FROM tanggal) = EXTRACT(YEAR FROM (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::DATE)
+                ), 0) AS profit_bulan_ini
+            FROM digital_sales
+        `);
+        const digRow = digRes.rows[0] || {};
+
+        results.profitHariIni = (Number(hp.rows[0]?.total) || 0) + (Number(digRow.profit_hari_ini) || 0);
+        results.pemasukanHariIni = (Number(hm.rows[0]?.total) || 0) + (Number(digRow.pemasukan_hari_ini) || 0);
+        results.profitBulanIni = (Number(bmp.rows[0]?.total) || 0) + (Number(digRow.profit_bulan_ini) || 0);
+        results.pemasukanBulanIni = (Number(bm.rows[0]?.total) || 0) + (Number(digRow.pemasukan_bulan_ini) || 0);
 
         if (start && end) {
             let fp = await pool.query(`SELECT SUM(keuntungan) as total FROM transaction_details td JOIN transactions t ON td.transaction_id = t.id WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) >= $1 AND DATE(t.tanggal) <= $2`, [start, end]);
-            results.profitFilter = fp.rows[0].total || 0;
-            
             let fm = await pool.query(`SELECT SUM(total_transaksi) as total FROM transactions t WHERE t.tipe_transaksi='PENJUALAN' AND DATE(t.tanggal) >= $1 AND DATE(t.tanggal) <= $2`, [start, end]);
-            results.pemasukanFilter = fm.rows[0].total || 0;
+            let df = await pool.query(`SELECT COALESCE(SUM(harga_jual), 0) AS pemasukan, COALESCE(SUM(keuntungan), 0) AS profit FROM digital_sales WHERE DATE(tanggal) >= $1 AND DATE(tanggal) <= $2`, [start, end]);
+            const dfRow = df.rows[0] || {};
+
+            results.profitFilter = (Number(fp.rows[0]?.total) || 0) + (Number(dfRow.profit) || 0);
+            results.pemasukanFilter = (Number(fm.rows[0]?.total) || 0) + (Number(dfRow.pemasukan) || 0);
         }
 
         res.json(results);
@@ -356,7 +540,7 @@ app.get('/api/reports/monthly', async (req, res) => {
 
     const startDate = `${month}-01`;
     try {
-        const [txSummaryRes, profitSummaryRes, dailyRes, salesItemsRes, purchaseItemsRes] = await Promise.all([
+        const [txSummaryRes, profitSummaryRes, dailyRes, salesItemsRes, purchaseItemsRes, digitalItemsRes] = await Promise.all([
             pool.query(
                 `SELECT
                     COALESCE(SUM(CASE WHEN tipe_transaksi = 'PENJUALAN' THEN total_transaksi ELSE 0 END), 0) AS total_penjualan,
@@ -394,15 +578,33 @@ app.get('/api/reports/monthly', async (req, res) => {
                     WHERE t.tipe_transaksi = 'PENJUALAN'
                       AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
                     GROUP BY DATE(t.tanggal)
+                ),
+                phys_daily AS (
+                    SELECT
+                        d.tanggal,
+                        d.penjualan,
+                        d.pembelian,
+                        COALESCE(p.keuntungan, 0) AS keuntungan
+                    FROM tx_daily d
+                    LEFT JOIN profit_daily p ON d.tanggal = p.tanggal
+                ),
+                dig_daily AS (
+                    SELECT
+                        DATE(ds.tanggal) AS tanggal,
+                        COALESCE(SUM(ds.harga_jual), 0) AS penjualan,
+                        COALESCE(SUM(ds.keuntungan), 0) AS keuntungan
+                    FROM digital_sales ds
+                    WHERE ds.tanggal >= $1::timestamp AND ds.tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                    GROUP BY DATE(ds.tanggal)
                 )
                 SELECT
-                    TO_CHAR(d.tanggal, 'YYYY-MM-DD') AS tanggal,
-                    d.penjualan,
-                    d.pembelian,
-                    COALESCE(p.keuntungan, 0) AS keuntungan
-                FROM tx_daily d
-                LEFT JOIN profit_daily p ON d.tanggal = p.tanggal
-                ORDER BY d.tanggal ASC`,
+                    TO_CHAR(COALESCE(ph.tanggal, dg.tanggal), 'YYYY-MM-DD') AS tanggal,
+                    COALESCE(ph.penjualan, 0) + COALESCE(dg.penjualan, 0) AS penjualan,
+                    COALESCE(ph.pembelian, 0) AS pembelian,
+                    COALESCE(ph.keuntungan, 0) + COALESCE(dg.keuntungan, 0) AS keuntungan
+                FROM phys_daily ph
+                FULL OUTER JOIN dig_daily dg ON ph.tanggal = dg.tanggal
+                ORDER BY COALESCE(ph.tanggal, dg.tanggal) ASC`,
                 [startDate]
             ),
             pool.query(
@@ -439,18 +641,59 @@ app.get('/api/reports/monthly', async (req, res) => {
                    AND t.tanggal >= $1::timestamp AND t.tanggal < ($1::date + INTERVAL '1 month')::timestamp
                  ORDER BY t.tanggal ASC, td.id ASC`,
                 [startDate]
+            ),
+            pool.query(
+                `SELECT
+                    id,
+                    tanggal,
+                    jenis_produk,
+                    nominal,
+                    tujuan,
+                    harga_modal,
+                    harga_jual,
+                    keuntungan,
+                    catatan
+                 FROM digital_sales
+                 WHERE tanggal >= $1::timestamp AND tanggal < ($1::date + INTERVAL '1 month')::timestamp
+                 ORDER BY tanggal ASC, id ASC`,
+                [startDate]
             )
         ]);
 
         const txSum = txSummaryRes.rows[0] || {};
+        const digitalSales = digitalItemsRes.rows.map((r) => ({
+            id: Number(r.id),
+            tanggal: r.tanggal,
+            jenis_produk: r.jenis_produk,
+            nominal: Number(r.nominal) || 0,
+            tujuan: r.tujuan || '-',
+            harga_modal: Number(r.harga_modal) || 0,
+            harga_jual: Number(r.harga_jual) || 0,
+            keuntungan: Number(r.keuntungan) || 0,
+            catatan: r.catatan || ''
+        }));
+
+        const totalPenjualanDigital = digitalSales.reduce((s, d) => s + d.harga_jual, 0);
+        const totalModalDigital = digitalSales.reduce((s, d) => s + d.harga_modal, 0);
+        const totalKeuntunganDigital = digitalSales.reduce((s, d) => s + d.keuntungan, 0);
+        const jumlahTransaksiDigital = digitalSales.length;
+
+        const physSales = Number(txSum.total_penjualan) || 0;
+        const physProfit = Number(profitSummaryRes.rows[0]?.total_keuntungan) || 0;
+        const physSalesCount = Number(txSum.jumlah_penjualan) || 0;
+
         res.json({
             month,
             summary: {
-                totalPenjualan: Number(txSum.total_penjualan) || 0,
+                totalPenjualan: physSales + totalPenjualanDigital,
                 totalPembelian: Number(txSum.total_pembelian) || 0,
-                totalKeuntungan: Number(profitSummaryRes.rows[0]?.total_keuntungan) || 0,
-                jumlahTransaksiPenjualan: Number(txSum.jumlah_penjualan) || 0,
-                jumlahTransaksiPembelian: Number(txSum.jumlah_pembelian) || 0
+                totalKeuntungan: physProfit + totalKeuntunganDigital,
+                jumlahTransaksiPenjualan: physSalesCount + jumlahTransaksiDigital,
+                jumlahTransaksiPembelian: Number(txSum.jumlah_pembelian) || 0,
+                totalPenjualanDigital,
+                totalModalDigital,
+                totalKeuntunganDigital,
+                jumlahTransaksiDigital
             },
             daily: dailyRes.rows.map((r) => ({
                 tanggal: r.tanggal,
@@ -476,7 +719,8 @@ app.get('/api/reports/monthly', async (req, res) => {
                 jumlah: Number(r.jumlah) || 0,
                 harga_satuan: Number(r.harga_satuan) || 0,
                 subtotal: Number(r.subtotal) || 0
-            }))
+            })),
+            digitalSales
         });
     } catch (err) {
         res.status(500).json({ error: err.message });

@@ -5,18 +5,42 @@
 // ---------------------------------------------------------------------------
 let items = [];
 let transactions = [];
+let digitalSales = [];
 let txCart = [];
 let pendingRestockItem = null;
 let customCategory = false;
 let currentReport = null;
 
 const filters = { query: '', category: '', sort: 'newest' };
-const loaded = { low: false, items: false, tx: false };
+const digitalFilters = { jenis: '' };
+const loaded = { low: false, items: false, tx: false, digital: false };
 
 const VIEW_TITLES = {
     dashboard: 'Ringkasan Penjualan',
     items: 'Kelola Stok Barang',
-    transactions: 'Kasir & Histori Transaksi'
+    transactions: 'Kasir & Histori Transaksi',
+    digital: 'Penjualan Produk Digital'
+};
+
+const DIGITAL_TYPES = {
+    TOKEN_LISTRIK: {
+        label: 'Token Listrik',
+        badgeClass: 'badge-pln',
+        targetLabel: 'No. Meter / ID Pelanggan PLN',
+        targetPlaceholder: 'Opsional, contoh: 14123456789'
+    },
+    PULSA: {
+        label: 'Pulsa',
+        badgeClass: 'badge-pulsa',
+        targetLabel: 'Nomor HP Pelanggan',
+        targetPlaceholder: 'Opsional, contoh: 081234567890'
+    },
+    DANA: {
+        label: 'DANA',
+        badgeClass: 'badge-dana',
+        targetLabel: 'Nomor Akun DANA',
+        targetPlaceholder: 'Opsional, contoh: 085678901234'
+    }
 };
 const DEFAULT_CATEGORIES = ['Lampu', 'Stop Kontak', 'Steker', 'Kabel', 'Lainnya'];
 const specTemplates = {
@@ -63,6 +87,36 @@ function formatDate(value) {
 
 function txCode(id) {
     return `#TX-${String(id).padStart(4, '0')}`;
+}
+
+function digitalCode(id) {
+    return `#DG-${String(id).padStart(4, '0')}`;
+}
+
+function digitalTypeLabel(jenis) {
+    return DIGITAL_TYPES[jenis]?.label || jenis || '-';
+}
+
+function digitalTypeBadge(jenis) {
+    const cfg = DIGITAL_TYPES[jenis];
+    if (!cfg) return `<span class="badge badge-neutral">${esc(jenis || '-')}</span>`;
+    return `<span class="badge ${cfg.badgeClass}">${esc(cfg.label)}</span>`;
+}
+
+function nowDateTimeLocal() {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+    return now.toISOString().slice(0, 16);
+}
+
+function toDateTimeLocalInput(value) {
+    if (!value) return nowDateTimeLocal();
+    const s = String(value).replace(' ', 'T');
+    if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(s)) return s.slice(0, 16);
+    const dt = new Date(value);
+    if (Number.isNaN(dt.getTime())) return nowDateTimeLocal();
+    dt.setMinutes(dt.getMinutes() - dt.getTimezoneOffset());
+    return dt.toISOString().slice(0, 16);
 }
 
 function initials(name) {
@@ -201,7 +255,8 @@ function confirmDialog({ title, message, confirmLabel = 'Ya', danger = false }) 
 const LISTS = {
     low: { state: 'low-state', content: ['low-cards', 'low-table-wrap'] },
     items: { state: 'items-state', content: ['items-cards', 'items-table-wrap'] },
-    tx: { state: 'tx-state', content: ['tx-cards', 'tx-table-wrap'] }
+    tx: { state: 'tx-state', content: ['tx-cards', 'tx-table-wrap'] },
+    digital: { state: 'digital-state', content: ['digital-cards', 'digital-table-wrap'] }
 };
 
 function fillState(box, kind, opts = {}) {
@@ -380,7 +435,8 @@ async function loadMonthlyReport(month) {
     setReportState('loading');
     try {
         const data = await fetchJson(`/api/reports/monthly?month=${encodeURIComponent(month)}`);
-        const hasTx = data.daily.length > 0 || data.salesItems.length > 0 || data.purchaseItems.length > 0;
+        const digitalRows = Array.isArray(data.digitalSales) ? data.digitalSales : [];
+        const hasTx = data.daily.length > 0 || data.salesItems.length > 0 || data.purchaseItems.length > 0 || digitalRows.length > 0;
         if (!hasTx) {
             setReportState('empty', {
                 title: `Belum ada transaksi pada ${formatMonthLabel(month)}`,
@@ -404,8 +460,14 @@ async function loadMonthlyReport(month) {
 
 function renderMonthlyReport(data) {
     const { summary, daily, salesItems, purchaseItems, month } = data;
+    const digitalRows = Array.isArray(data.digitalSales) ? data.digitalSales : [];
+    const digCount = Number(summary.jumlahTransaksiDigital) || digitalRows.length;
+    const physCount = Math.max(0, (Number(summary.jumlahTransaksiPenjualan) || 0) - digCount);
+
     $('report-total-sales').textContent = formatRpRound(summary.totalPenjualan);
-    $('report-count-sales').textContent = `Total penjualan (${summary.jumlahTransaksiPenjualan} transaksi)`;
+    $('report-count-sales').textContent = digCount > 0
+        ? `${summary.jumlahTransaksiPenjualan} transaksi (${physCount} barang, ${digCount} digital)`
+        : `Total penjualan (${summary.jumlahTransaksiPenjualan} transaksi)`;
     $('report-total-purchase').textContent = formatRpRound(summary.totalPembelian);
     $('report-count-purchase').textContent = `Total pembelian (${summary.jumlahTransaksiPembelian} transaksi)`;
     $('report-total-profit').textContent = formatRpRound(summary.totalKeuntungan);
@@ -452,6 +514,33 @@ function renderMonthlyReport(data) {
                 <td></td>
                 <td class="num">${formatRpRound(salesSub)}</td>
                 <td class="num">${formatRpRound(salesProfit)}</td>
+            </tr>`;
+    }
+
+    if (digitalRows.length === 0) {
+        $('report-digital-body').innerHTML = '<tr><td colspan="8">Tidak ada penjualan produk digital pada bulan ini.</td></tr>';
+    } else {
+        const digNominal = digitalRows.reduce((s, d) => s + d.nominal, 0);
+        const digModal = digitalRows.reduce((s, d) => s + d.harga_modal, 0);
+        const digJual = digitalRows.reduce((s, d) => s + d.harga_jual, 0);
+        const digProfit = digitalRows.reduce((s, d) => s + d.keuntungan, 0);
+        $('report-digital-body').innerHTML = digitalRows.map((d) => `
+            <tr>
+                <td>${esc(formatDateShort(d.tanggal))}</td>
+                <td class="tnum">${digitalCode(d.id)}</td>
+                <td>${esc(digitalTypeLabel(d.jenis_produk))}</td>
+                <td>${esc(d.tujuan || '-')}</td>
+                <td class="num">${formatRpRound(d.nominal)}</td>
+                <td class="num">${formatRpRound(d.harga_modal)}</td>
+                <td class="num report-val-digital">${formatRpRound(d.harga_jual)}</td>
+                <td class="num ${d.keuntungan > 0 ? 'report-val-profit' : ''}">${formatRpRound(d.keuntungan)}</td>
+            </tr>`).join('') + `
+            <tr class="table-total-row">
+                <td colspan="4">Total Produk Digital (${digitalRows.length} transaksi)</td>
+                <td class="num">${formatRpRound(digNominal)}</td>
+                <td class="num">${formatRpRound(digModal)}</td>
+                <td class="num">${formatRpRound(digJual)}</td>
+                <td class="num">${formatRpRound(digProfit)}</td>
             </tr>`;
     }
 
@@ -526,6 +615,9 @@ function exportReportPdf() {
         const { jsPDF } = window.jspdf;
         const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
         const { summary, daily, salesItems, purchaseItems, month } = currentReport;
+        const digitalRows = Array.isArray(currentReport.digitalSales) ? currentReport.digitalSales : [];
+        const digCount = Number(summary.jumlahTransaksiDigital) || digitalRows.length;
+        const physCount = Math.max(0, (Number(summary.jumlahTransaksiPenjualan) || 0) - digCount);
         const periodLabel = formatMonthLabel(month);
         const printedAt = formatDateShort(new Date());
         const pageW = doc.internal.pageSize.getWidth();
@@ -540,6 +632,11 @@ function exportReportPdf() {
         const salesBg = [238, 244, 255];
         const salesBorder = [210, 226, 255];
         const salesAlt = [248, 251, 255];
+
+        const digSky = [3, 105, 161];
+        const digText = [7, 89, 133];
+        const digBg = [240, 249, 255];
+        const digAlt = [248, 252, 255];
 
         const purchAmber = [180, 83, 9];
         const purchText = [154, 52, 18];
@@ -600,7 +697,9 @@ function exportReportPdf() {
             x: 14, y: row1Y, w: halfW, h: cardH,
             label: 'Total Penjualan',
             value: formatRpRound(summary.totalPenjualan),
-            sub: `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
+            sub: digCount > 0
+                ? `${summary.jumlahTransaksiPenjualan} transaksi (${physCount} barang, ${digCount} digital)`
+                : `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
             bg: salesBg, border: salesBorder, titleColor: salesText, subColor: [54, 87, 156]
         });
 
@@ -705,9 +804,65 @@ function exportReportPdf() {
             nextY = doc.lastAutoTable.finalY + 10;
         }
 
-        // 4. Rincian Barang Pembelian
+        // 4. Rincian Penjualan Produk Digital
         if (nextY > 235) { doc.addPage(); nextY = 18; }
-        drawPdfSectionHeading(doc, '4. Rincian Barang Pembelian', nextY, purchAmber);
+        drawPdfSectionHeading(doc, '4. Rincian Penjualan Produk Digital', nextY, digSky);
+
+        if (digitalRows.length === 0) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9);
+            doc.setTextColor(...mutedGray);
+            doc.text('Tidak ada penjualan produk digital pada bulan ini.', 14, nextY + 6);
+            nextY += 12;
+        } else {
+            const digNominal = digitalRows.reduce((s, d) => s + d.nominal, 0);
+            const digModal = digitalRows.reduce((s, d) => s + d.harga_modal, 0);
+            const digJual = digitalRows.reduce((s, d) => s + d.harga_jual, 0);
+            const digProfit = digitalRows.reduce((s, d) => s + d.keuntungan, 0);
+
+            doc.autoTable({
+                startY: nextY + 3.5,
+                head: [['Tanggal', 'ID', 'Jenis', 'Tujuan', 'Nominal', 'Modal', 'Jual', 'Untung']],
+                body: digitalRows.map((d) => [
+                    formatDateShort(d.tanggal),
+                    digitalCode(d.id),
+                    digitalTypeLabel(d.jenis_produk),
+                    d.tujuan || '-',
+                    formatRpRound(d.nominal),
+                    formatRpRound(d.harga_modal),
+                    formatRpRound(d.harga_jual),
+                    formatRpRound(d.keuntungan)
+                ]),
+                foot: [[
+                    `Total (${digitalRows.length} tx)`,
+                    '',
+                    '',
+                    '',
+                    formatRpRound(digNominal),
+                    formatRpRound(digModal),
+                    formatRpRound(digJual),
+                    formatRpRound(digProfit)
+                ]],
+                showFoot: 'lastPage',
+                theme: 'grid',
+                headStyles: { fillColor: digSky, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: digBg, textColor: digText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: digAlt },
+                styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
+                columnStyles: {
+                    4: { halign: 'right' },
+                    5: { halign: 'right' },
+                    6: { halign: 'right', textColor: digText, fontStyle: 'bold' },
+                    7: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                },
+                margin: { left: 14, right: 14, bottom: 16 }
+            });
+            nextY = doc.lastAutoTable.finalY + 10;
+        }
+
+        // 5. Rincian Barang Pembelian
+        if (nextY > 235) { doc.addPage(); nextY = 18; }
+        drawPdfSectionHeading(doc, '5. Rincian Barang Pembelian', nextY, purchAmber);
 
         if (purchaseItems.length === 0) {
             doc.setFont('helvetica', 'normal');
@@ -1640,6 +1795,269 @@ function submitTxFilter() {
 }
 
 // ---------------------------------------------------------------------------
+// Produk Digital (Token Listrik, Pulsa, DANA)
+// ---------------------------------------------------------------------------
+async function loadDigitalSales(start = '', end = '') {
+    showLoadingOnce('digital');
+    try {
+        let url = '/api/digital-sales';
+        if (start && end) url += `?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
+        digitalSales = await fetchJson(url);
+        loaded.digital = true;
+        renderDigitalSales();
+    } catch (e) {
+        console.error('Digital Sales Error:', e);
+        digitalSales = [];
+        $('digital-total-sales').textContent = formatRp(0);
+        $('digital-total-profit').textContent = formatRp(0);
+        $('digital-total-count').textContent = '0';
+        setListState('digital', 'error', {
+            title: 'Histori produk digital gagal dimuat',
+            message: e.message,
+            actionLabel: 'Coba lagi',
+            onAction: () => loadDigitalSales(start, end)
+        });
+    }
+}
+
+function digitalActions(d) {
+    const code = digitalCode(d.id);
+    const label = `${digitalTypeLabel(d.jenis_produk)} ${code}`;
+    return `<div class="actions">
+        <button type="button" class="btn btn-icon" data-action="edit-digital" data-id="${d.id}" aria-label="Edit ${esc(label)}" title="Edit">${ICONS.edit}</button>
+        <button type="button" class="btn btn-icon is-danger" data-action="delete-digital" data-id="${d.id}" aria-label="Hapus ${esc(label)}" title="Hapus">${ICONS.trash}</button>
+    </div>`;
+}
+
+function renderDigitalSales() {
+    document.querySelectorAll('#digital-type-chips .chip').forEach((chip) => {
+        chip.setAttribute('aria-pressed', String(chip.dataset.digitalType === digitalFilters.jenis));
+    });
+
+    const list = digitalFilters.jenis
+        ? digitalSales.filter((d) => d.jenis_produk === digitalFilters.jenis)
+        : [...digitalSales];
+
+    const totalSales = list.reduce((sum, d) => sum + (Number(d.harga_jual) || 0), 0);
+    const totalProfit = list.reduce((sum, d) => sum + (Number(d.keuntungan) || 0), 0);
+    $('digital-total-sales').textContent = formatRp(totalSales);
+    $('digital-total-profit').textContent = formatRp(totalProfit);
+    $('digital-total-count').textContent = String(list.length);
+
+    if (list.length === 0) {
+        $('digital-cards').innerHTML = '';
+        $('digital-table-body').innerHTML = '';
+        if (digitalSales.length > 0 && digitalFilters.jenis) {
+            setListState('digital', 'empty', {
+                title: `Tidak ada transaksi ${digitalTypeLabel(digitalFilters.jenis)} pada rentang ini`,
+                message: 'Pilih jenis layanan lain atau tampilkan seluruh layanan.',
+                actionLabel: 'Tampilkan Semua',
+                onAction: () => {
+                    digitalFilters.jenis = '';
+                    renderDigitalSales();
+                }
+            });
+        } else {
+            setListState('digital', 'empty', {
+                title: 'Belum ada penjualan produk digital pada rentang tanggal ini',
+                message: 'Ubah rentang tanggal, atau catat penjualan produk digital baru.',
+                actionLabel: 'Catat Produk Digital',
+                onAction: openAddDigital
+            });
+        }
+        return;
+    }
+
+    $('digital-cards').innerHTML = list.map((d) => {
+        const profitVal = Number(d.keuntungan) || 0;
+        const profitClass = profitVal < 0 ? 'is-out' : 'kpi-profit';
+        const targetInfo = [
+            d.tujuan && d.tujuan !== '-' ? `Tujuan: ${d.tujuan}` : '',
+            d.catatan ? d.catatan : ''
+        ].filter(Boolean).join(' · ');
+
+        return `
+        <li class="card">
+            <div class="item-top">
+                <div class="item-title">
+                    <p class="item-name tnum">${digitalCode(d.id)}</p>
+                    <p class="meta">${esc(formatDate(d.tanggal))}</p>
+                    ${targetInfo ? `<p class="meta">${esc(targetInfo)}</p>` : ''}
+                </div>
+                ${digitalTypeBadge(d.jenis_produk)}
+            </div>
+            <dl class="item-prices-triple">
+                <div><dt>Nominal</dt><dd>${formatRp(d.nominal)}</dd></div>
+                <div><dt>Modal</dt><dd>${formatRp(d.harga_modal)}</dd></div>
+                <div><dt>Harga jual</dt><dd>${formatRp(d.harga_jual)}</dd></div>
+            </dl>
+            <div class="item-bottom">
+                <p class="stock">Untung <strong class="tnum ${profitClass}">${formatRp(profitVal)}</strong></p>
+                ${digitalActions(d)}
+            </div>
+        </li>`;
+    }).join('');
+
+    $('digital-table-body').innerHTML = list.map((d) => {
+        const profitVal = Number(d.keuntungan) || 0;
+        const targetCell = d.catatan
+            ? `<div>${esc(d.tujuan || '-')}</div><p class="meta">${esc(d.catatan)}</p>`
+            : esc(d.tujuan || '-');
+
+        return `
+        <tr>
+            <td class="tnum"><strong>${digitalCode(d.id)}</strong></td>
+            <td>${esc(formatDate(d.tanggal))}</td>
+            <td>${digitalTypeBadge(d.jenis_produk)}</td>
+            <td class="num">${formatRp(d.nominal)}</td>
+            <td>${targetCell}</td>
+            <td class="num">${formatRp(d.harga_modal)}</td>
+            <td class="num"><strong>${formatRp(d.harga_jual)}</strong></td>
+            <td class="num ${profitVal > 0 ? 'kpi-profit' : ''}">${formatRp(profitVal)}</td>
+            <td>${digitalActions(d)}</td>
+        </tr>`;
+    }).join('');
+
+    setListState('digital', 'ready');
+}
+
+function syncDigitalTargetField(jenis) {
+    const cfg = DIGITAL_TYPES[jenis] || DIGITAL_TYPES.TOKEN_LISTRIK;
+    $('digital-tujuan-label').textContent = cfg.targetLabel;
+    $('digital-tujuan').placeholder = cfg.targetPlaceholder;
+}
+
+function updateDigitalProfitPreview() {
+    const nominalVal = Number($('digital-nominal').value);
+    document.querySelectorAll('.nominal-chip').forEach((chip) => {
+        const match = $('digital-nominal').value !== '' && Number(chip.dataset.nominal) === nominalVal;
+        chip.setAttribute('aria-pressed', String(match));
+    });
+
+    const modal = parseInt($('digital-modal-harga').value, 10) || 0;
+    const jual = parseInt($('digital-jual-harga').value, 10) || 0;
+    const profit = jual - modal;
+
+    $('digital-profit-preview').textContent = formatRp(profit);
+    $('digital-profit-box').classList.toggle('is-loss', profit < 0);
+}
+
+function applyDigitalNominalPreset(amount) {
+    if (!Number.isFinite(amount) || amount < 0) return;
+    $('digital-nominal').value = String(amount);
+    if ($('digital-id').value === '' && $('digital-modal-harga').value.trim() === '') {
+        $('digital-modal-harga').value = String(amount);
+    }
+    updateDigitalProfitPreview();
+    $('digital-jual-harga').focus();
+}
+
+function openAddDigital() {
+    $('digital-form').reset();
+    $('digital-id').value = '';
+    $('digital-jenis').value = digitalFilters.jenis || 'TOKEN_LISTRIK';
+    $('digital-tanggal').value = nowDateTimeLocal();
+    syncDigitalTargetField($('digital-jenis').value);
+    updateDigitalProfitPreview();
+    $('digital-modal-title').textContent = 'Catat Produk Digital';
+    openModal('digital-modal');
+}
+
+function editDigitalSale(d) {
+    $('digital-form').reset();
+    $('digital-id').value = String(d.id);
+    $('digital-jenis').value = d.jenis_produk;
+    $('digital-tanggal').value = toDateTimeLocalInput(d.tanggal);
+    $('digital-nominal').value = d.nominal;
+    $('digital-tujuan').value = d.tujuan && d.tujuan !== '-' ? d.tujuan : '';
+    $('digital-modal-harga').value = d.harga_modal;
+    $('digital-jual-harga').value = d.harga_jual;
+    $('digital-catatan').value = d.catatan || '';
+    syncDigitalTargetField(d.jenis_produk);
+    updateDigitalProfitPreview();
+    $('digital-modal-title').textContent = `Edit Transaksi ${digitalCode(d.id)}`;
+    openModal('digital-modal');
+}
+
+async function submitDigitalForm(e) {
+    e.preventDefault();
+    const btnSubmit = $('btn-submit-digital');
+    const prevText = btnSubmit.textContent;
+    btnSubmit.textContent = 'Menyimpan...';
+    btnSubmit.disabled = true;
+
+    const id = $('digital-id').value.trim();
+    const payload = {
+        jenis_produk: $('digital-jenis').value,
+        tanggal: $('digital-tanggal').value,
+        nominal: parseInt($('digital-nominal').value, 10) || 0,
+        tujuan: $('digital-tujuan').value.trim(),
+        harga_modal: parseInt($('digital-modal-harga').value, 10) || 0,
+        harga_jual: parseInt($('digital-jual-harga').value, 10) || 0,
+        catatan: $('digital-catatan').value.trim()
+    };
+
+    const url = id ? `/api/digital-sales/${id}` : '/api/digital-sales';
+    const method = id ? 'PUT' : 'POST';
+
+    try {
+        await fetchJson(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        closeModal('digital-modal');
+        submitDigitalFilter();
+        loadDashboard($('dash-start').value, $('dash-end').value);
+        showToast(id ? 'Transaksi produk digital diperbarui.' : 'Penjualan produk digital berhasil dicatat.', { type: 'success' });
+    } catch (err) {
+        console.error(err);
+        showToast(`Gagal menyimpan transaksi digital: ${err.message}`, { type: 'error' });
+    } finally {
+        btnSubmit.textContent = prevText;
+        btnSubmit.disabled = false;
+    }
+}
+
+async function deleteDigitalSale(d) {
+    const ok = await confirmDialog({
+        title: `Hapus transaksi ${digitalCode(d.id)}?`,
+        message: `Catatan ${digitalTypeLabel(d.jenis_produk)} senilai ${formatRp(d.harga_jual)} akan dihapus dari histori dan ringkasan penjualan.`,
+        confirmLabel: 'Hapus',
+        danger: true
+    });
+    if (!ok) return;
+
+    try {
+        await fetchJson(`/api/digital-sales/${d.id}`, { method: 'DELETE' });
+        showToast('Transaksi produk digital dihapus.', { type: 'success' });
+        submitDigitalFilter();
+        loadDashboard($('dash-start').value, $('dash-end').value);
+    } catch (err) {
+        console.error(err);
+        showToast(`Gagal menghapus transaksi digital: ${err.message}`, {
+            type: 'error',
+            actionLabel: 'Coba lagi',
+            onAction: () => deleteDigitalSale(d)
+        });
+    }
+}
+
+function submitDigitalFilter() {
+    const start = $('digital-start').value;
+    const end = $('digital-end').value;
+    if ((start && !end) || (!start && end)) {
+        showToast('Isi tanggal awal dan tanggal akhir.', { type: 'error' });
+        return;
+    }
+    if (start && end && start > end) {
+        showToast('Tanggal awal tidak boleh lebih besar dari tanggal akhir.', { type: 'error' });
+        return;
+    }
+    loadDigitalSales(start, end);
+}
+
+// ---------------------------------------------------------------------------
 // Pengikatan event
 // ---------------------------------------------------------------------------
 function bindGlobalEvents() {
@@ -1656,9 +2074,20 @@ function bindGlobalEvents() {
 
         const chip = e.target.closest('.chip');
         if (chip) {
-            filters.category = chip.dataset.category;
-            applyItemFilters();
-            return;
+            if (chip.hasAttribute('data-digital-type')) {
+                digitalFilters.jenis = chip.dataset.digitalType;
+                renderDigitalSales();
+                return;
+            }
+            if (chip.hasAttribute('data-nominal')) {
+                applyDigitalNominalPreset(Number(chip.dataset.nominal));
+                return;
+            }
+            if (chip.hasAttribute('data-category')) {
+                filters.category = chip.dataset.category;
+                applyItemFilters();
+                return;
+            }
         }
 
         const btn = e.target.closest('[data-action]');
@@ -1675,6 +2104,16 @@ function bindGlobalEvents() {
             case 'add-cart': addToCart(id); break;
             case 'restock-item': if (item) promptQuickRestock(item, 1); break;
             case 'remove-cart': removeFromCart(id); break;
+            case 'edit-digital': {
+                const d = digitalSales.find((x) => x.id === id);
+                if (d) editDigitalSale(d);
+                break;
+            }
+            case 'delete-digital': {
+                const d = digitalSales.find((x) => x.id === id);
+                if (d) deleteDigitalSale(d);
+                break;
+            }
         }
     });
 
@@ -1783,10 +2222,30 @@ function bindDashboardEvents() {
     $('btn-export-pdf').addEventListener('click', exportReportPdf);
 }
 
+function bindDigitalEvents() {
+    $('btn-add-digital').addEventListener('click', openAddDigital);
+
+    $('digital-jenis').addEventListener('change', (e) => {
+        syncDigitalTargetField(e.target.value);
+    });
+
+    ['digital-nominal', 'digital-modal-harga', 'digital-jual-harga'].forEach((id) => {
+        $(id).addEventListener('input', updateDigitalProfitPreview);
+    });
+
+    $('digital-form').addEventListener('submit', submitDigitalForm);
+
+    $('digital-filter-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitDigitalFilter();
+    });
+}
+
 function init() {
     bindGlobalEvents();
     bindItemEvents();
     bindTransactionEvents();
+    bindDigitalEvents();
     bindDashboardEvents();
 
     showView(location.hash.slice(1));
@@ -1795,10 +2254,13 @@ function init() {
     const today = todayLocal();
     $('txlist-start').value = today;
     $('txlist-end').value = today;
+    $('digital-start').value = today;
+    $('digital-end').value = today;
 
     loadDashboard();
     loadItems();
     loadTransactions(today, today);
+    loadDigitalSales(today, today);
 }
 
 init();

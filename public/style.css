@@ -299,6 +299,13 @@ button:disabled, select:disabled, input:disabled {
 .panel > * + * {
     margin-top: 12px;
 }
+.panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+}
 
 .kpi-grid {
     display: grid;

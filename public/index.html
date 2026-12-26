@@ -9,6 +9,8 @@
     <link rel="preload" href="fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
     <script src="app.js" defer></script>
 </head>
 
@@ -22,6 +24,7 @@
             <li><a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">Dashboard</a></li>
             <li><a class="nav-item" href="#items" data-target="items">Stok Barang</a></li>
             <li><a class="nav-item" href="#transactions" data-target="transactions">Transaksi</a></li>
+            <li><a class="nav-item" href="#digital" data-target="digital">Produk Digital</a></li>
         </ul>
     </nav>
 
@@ -71,6 +74,7 @@
                             <input type="date" id="dash-end">
                         </div>
                         <button type="submit" class="btn btn-secondary" id="btn-filter-dash">Tampilkan Penjualan</button>
+                        <button type="button" class="btn btn-primary dash-report-btn" id="btn-open-report">Laporan Keuangan (PDF)</button>
                     </div>
                     <div class="kpi-grid kpi-grid-pair" id="custom-filter-results" hidden>
                         <div class="kpi">
@@ -194,6 +198,75 @@
                             </tr>
                         </thead>
                         <tbody id="transactions-table-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Produk Digital -->
+            <section id="digital" class="view" aria-labelledby="digital-heading">
+                <h2 class="sr-only" id="digital-heading">Penjualan produk digital</h2>
+                <div class="toolbar">
+                    <button type="button" class="btn btn-primary" id="btn-add-digital">Catat Produk Digital</button>
+                </div>
+
+                <div class="kpi-grid kpi-grid-triple" id="digital-kpis">
+                    <div class="kpi">
+                        <p class="kpi-label">Penjualan Digital (Periode)</p>
+                        <p class="kpi-value tnum" id="digital-total-sales">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Keuntungan Digital (Periode)</p>
+                        <p class="kpi-value tnum kpi-profit" id="digital-total-profit">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Jumlah Transaksi</p>
+                        <p class="kpi-value tnum" id="digital-total-count">0</p>
+                    </div>
+                </div>
+
+                <form class="panel" id="digital-filter-form">
+                    <h2 class="section-title">Histori Produk Digital</h2>
+                    <div class="filter-row">
+                        <div class="field">
+                            <label for="digital-start">Dari tanggal</label>
+                            <input type="date" id="digital-start">
+                        </div>
+                        <div class="field">
+                            <label for="digital-end">Sampai tanggal</label>
+                            <input type="date" id="digital-end">
+                        </div>
+                        <button type="submit" class="btn btn-secondary" id="btn-filter-digital">Filter Histori</button>
+                    </div>
+                    <div class="field field-chips">
+                        <span class="field-label" id="digital-chips-label">Jenis layanan</span>
+                        <div class="chip-row" id="digital-type-chips" role="group" aria-labelledby="digital-chips-label">
+                            <button type="button" class="chip" data-digital-type="" aria-pressed="true">Semua</button>
+                            <button type="button" class="chip" data-digital-type="TOKEN_LISTRIK" aria-pressed="false">Token Listrik</button>
+                            <button type="button" class="chip" data-digital-type="PULSA" aria-pressed="false">Pulsa</button>
+                            <button type="button" class="chip" data-digital-type="DANA" aria-pressed="false">DANA</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="state" id="digital-state" hidden></div>
+                <ul class="card-list" id="digital-cards"></ul>
+                <div class="table-wrap" id="digital-table-wrap">
+                    <table class="data-table">
+                        <caption class="sr-only">Histori penjualan produk digital</caption>
+                        <thead>
+                            <tr>
+                                <th scope="col">ID Transaksi</th>
+                                <th scope="col">Tanggal</th>
+                                <th scope="col">Jenis</th>
+                                <th scope="col" class="num">Nominal</th>
+                                <th scope="col">Tujuan / Pelanggan</th>
+                                <th scope="col" class="num">Harga Modal</th>
+                                <th scope="col" class="num">Harga Jual</th>
+                                <th scope="col" class="num">Keuntungan</th>
+                                <th scope="col">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="digital-table-body"></tbody>
                     </table>
                 </div>
             </section>
@@ -382,6 +455,241 @@
                 <button type="button" class="btn btn-primary" id="btn-confirm-restock">Restock Sekarang</button>
             </div>
         </div>
+    </dialog>
+
+    <!-- Laporan keuangan bulanan -->
+    <dialog class="modal modal-wide" id="report-modal" aria-labelledby="report-modal-title" data-backdrop-close>
+        <div class="modal-form">
+            <div class="modal-head">
+                <h2 id="report-modal-title">Laporan Keuangan Bulanan</h2>
+            </div>
+            <div class="modal-body">
+                <form class="report-controls" id="report-filter-form">
+                    <div class="field">
+                        <label for="report-month">Bulan</label>
+                        <select id="report-month" required>
+                            <option value="01">Januari</option>
+                            <option value="02">Februari</option>
+                            <option value="03">Maret</option>
+                            <option value="04">April</option>
+                            <option value="05">Mei</option>
+                            <option value="06">Juni</option>
+                            <option value="07">Juli</option>
+                            <option value="08">Agustus</option>
+                            <option value="09">September</option>
+                            <option value="10">Oktober</option>
+                            <option value="11">November</option>
+                            <option value="12">Desember</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="report-year">Tahun</label>
+                        <select id="report-year" required></select>
+                    </div>
+                    <button type="submit" class="btn btn-secondary report-load-btn" id="btn-load-report">Tampilkan</button>
+                </form>
+
+                <div class="state" id="report-state" hidden></div>
+
+                <div class="report-content" id="report-content" hidden>
+                    <section class="report-section" aria-labelledby="report-summary-heading">
+                        <h3 class="section-title" id="report-summary-heading">Ringkasan Keuangan</h3>
+                        <div class="report-kpis">
+                            <div class="report-kpi report-kpi-sales">
+                                <p class="report-kpi-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                                    Total Penjualan
+                                </p>
+                                <p class="report-kpi-value tnum" id="report-total-sales">Rp 0</p>
+                                <p class="report-kpi-sub" id="report-count-sales">0 transaksi</p>
+                            </div>
+                            <div class="report-kpi report-kpi-purchase">
+                                <p class="report-kpi-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+                                    Total Pembelian
+                                </p>
+                                <p class="report-kpi-value tnum" id="report-total-purchase">Rp 0</p>
+                                <p class="report-kpi-sub" id="report-count-purchase">0 transaksi</p>
+                            </div>
+                            <div class="report-kpi report-kpi-profit">
+                                <p class="report-kpi-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h2"/></svg>
+                                    Total Keuntungan
+                                </p>
+                                <p class="report-kpi-value tnum" id="report-total-profit">Rp 0</p>
+                                <p class="report-kpi-sub" id="report-period-meta">-</p>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="report-section report-section-daily" aria-labelledby="report-daily-heading">
+                        <h3 class="section-title report-sec-title" id="report-daily-heading">
+                            <span class="report-sec-dot" aria-hidden="true"></span>Keuntungan Harian
+                        </h3>
+                        <div class="table-scroll report-table-daily">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tanggal</th>
+                                        <th scope="col" class="num">Penjualan</th>
+                                        <th scope="col" class="num">Pembelian</th>
+                                        <th scope="col" class="num">Keuntungan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-daily-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="report-section report-section-sales" aria-labelledby="report-sales-heading">
+                        <h3 class="section-title report-sec-title" id="report-sales-heading">
+                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Barang Penjualan
+                        </h3>
+                        <div class="table-scroll report-table-sales">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tanggal</th>
+                                        <th scope="col">ID Transaksi</th>
+                                        <th scope="col">Barang</th>
+                                        <th scope="col">Merek</th>
+                                        <th scope="col" class="num">Jumlah</th>
+                                        <th scope="col" class="num">Harga Jual</th>
+                                        <th scope="col" class="num">Subtotal</th>
+                                        <th scope="col" class="num">Keuntungan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-sales-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="report-section report-section-digital" aria-labelledby="report-digital-heading">
+                        <h3 class="section-title report-sec-title" id="report-digital-heading">
+                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Penjualan Produk Digital
+                        </h3>
+                        <div class="table-scroll report-table-digital">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tanggal</th>
+                                        <th scope="col">ID Transaksi</th>
+                                        <th scope="col">Jenis</th>
+                                        <th scope="col">Tujuan</th>
+                                        <th scope="col" class="num">Nominal</th>
+                                        <th scope="col" class="num">Harga Modal</th>
+                                        <th scope="col" class="num">Harga Jual</th>
+                                        <th scope="col" class="num">Keuntungan</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-digital-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="report-section report-section-purchase" aria-labelledby="report-purchase-heading">
+                        <h3 class="section-title report-sec-title" id="report-purchase-heading">
+                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Barang Pembelian
+                        </h3>
+                        <div class="table-scroll report-table-purchase">
+                            <table class="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Tanggal</th>
+                                        <th scope="col">ID Transaksi</th>
+                                        <th scope="col">Barang</th>
+                                        <th scope="col">Merek</th>
+                                        <th scope="col" class="num">Jumlah</th>
+                                        <th scope="col" class="num">Harga Beli</th>
+                                        <th scope="col" class="num">Subtotal</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="report-purchase-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close>Tutup</button>
+                <button type="button" class="btn btn-primary" id="btn-export-pdf" disabled>Ekspor PDF</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Form produk digital -->
+    <dialog class="modal" id="digital-modal" aria-labelledby="digital-modal-title">
+        <form class="modal-form" id="digital-form">
+            <div class="modal-head">
+                <h2 id="digital-modal-title">Catat Produk Digital</h2>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="digital-id">
+
+                <div class="form-row">
+                    <div class="field">
+                        <label for="digital-jenis">Jenis Layanan *</label>
+                        <select id="digital-jenis" required>
+                            <option value="TOKEN_LISTRIK">Token Listrik</option>
+                            <option value="PULSA">Pulsa</option>
+                            <option value="DANA">DANA</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="digital-tanggal">Waktu Transaksi *</label>
+                        <input type="datetime-local" id="digital-tanggal" required>
+                    </div>
+                </div>
+
+                <div class="field">
+                    <span class="field-label" id="digital-preset-label">Pilih Nominal Cepat</span>
+                    <div class="chip-row nominal-presets" role="group" aria-labelledby="digital-preset-label">
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="5000">5.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="10000">10.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="20000">20.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="50000">50.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="100000">100.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="200000">200.000</button>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="field">
+                        <label for="digital-nominal">Nominal Layanan (Rp) *</label>
+                        <input type="number" id="digital-nominal" min="0" step="1" inputmode="numeric" placeholder="Contoh: 50000" required>
+                    </div>
+                    <div class="field">
+                        <label for="digital-tujuan" id="digital-tujuan-label">No. Meter / ID Pelanggan PLN</label>
+                        <input type="text" id="digital-tujuan" placeholder="Opsional, contoh: 14123456789" autocomplete="off">
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="field">
+                        <label for="digital-modal-harga">Harga Modal (Rp) *</label>
+                        <input type="number" id="digital-modal-harga" min="0" step="1" inputmode="numeric" placeholder="Contoh: 50500" required>
+                    </div>
+                    <div class="field">
+                        <label for="digital-jual-harga">Harga Jual (Rp) *</label>
+                        <input type="number" id="digital-jual-harga" min="0" step="1" inputmode="numeric" placeholder="Contoh: 53000" required>
+                    </div>
+                </div>
+
+                <div class="profit-preview" id="digital-profit-box" aria-live="polite">
+                    <span class="profit-preview-label">Estimasi Keuntungan</span>
+                    <strong class="profit-preview-value tnum" id="digital-profit-preview">Rp 0</strong>
+                </div>
+
+                <div class="field">
+                    <label for="digital-catatan">Catatan</label>
+                    <input type="text" id="digital-catatan" placeholder="Opsional, contoh: Telkomsel / nama pelanggan">
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-secondary" data-close>Batal</button>
+                <button type="submit" class="btn btn-primary" id="btn-submit-digital">Simpan</button>
+            </div>
+        </form>
     </dialog>
 
     <!-- Konfirmasi umum -->

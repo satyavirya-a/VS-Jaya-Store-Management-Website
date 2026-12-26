@@ -174,9 +174,11 @@ button:disabled, select:disabled, input:disabled {
     justify-content: center;
     height: 100%;
     min-height: var(--tap);
-    padding: 0 8px;
+    padding: 0 4px;
     color: var(--color-text-muted);
+    font-size: 0.8125rem;
     font-weight: 500;
+    line-height: 1.2;
     text-decoration: none;
     text-align: center;
     transition: background-color var(--ease), color var(--ease);
@@ -711,6 +713,75 @@ select:focus-visible {
     background: var(--color-surface-subtle);
     color: var(--color-ink);
 }
+.badge-pln {
+    background: var(--color-warning-bg);
+    border: 1px solid var(--color-warning);
+    color: var(--color-warning-text);
+}
+.badge-pulsa {
+    background: var(--color-primary-soft);
+    color: var(--color-primary-hover);
+}
+.badge-dana {
+    background: #E0F2FE;
+    color: #075985;
+}
+
+/* ---------- Form & kartu produk digital ---------- */
+.nominal-presets {
+    flex-wrap: wrap;
+    overflow-x: visible;
+}
+
+.profit-preview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    background: var(--color-primary-soft);
+    border: 1px solid #C3DAFE;
+    border-radius: var(--radius-control);
+}
+.profit-preview-label {
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+}
+.profit-preview-value {
+    color: var(--color-primary-hover);
+    font-size: 1.0625rem;
+    font-weight: 700;
+}
+.profit-preview.is-loss {
+    background: var(--color-danger-bg);
+    border-color: #FEB2B2;
+}
+.profit-preview.is-loss .profit-preview-value {
+    color: var(--color-danger);
+}
+
+.item-prices-triple {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+}
+.item-prices-triple div:nth-child(2) {
+    text-align: center;
+}
+.item-prices-triple div:last-child {
+    text-align: right;
+}
+.item-prices-triple dt {
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+}
+.item-prices-triple dd {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
 
 /* ---------- Tabel (desktop) ---------- */
 .table-wrap {
@@ -1036,15 +1107,149 @@ select:focus-visible {
     justify-self: end;
 }
 
+/* ---------- Laporan Keuangan ---------- */
+.report-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.report-controls .field {
+    margin-bottom: 0;
+}
+.report-load-btn {
+    grid-column: 1 / -1;
+}
+.report-content > * + * {
+    margin-top: 20px;
+}
+.report-section > * + * {
+    margin-top: 10px;
+}
+
+.report-kpis {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 10px;
+}
+.report-kpi {
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid transparent;
+    min-width: 0;
+}
+.report-kpi-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+.report-kpi-label svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.report-kpi-value {
+    margin-top: 6px;
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+.report-kpi-sub {
+    margin-top: 4px;
+    font-size: 0.8125rem;
+}
+
+.report-kpi-sales {
+    background: #EEF4FF;
+    border-color: #D2E2FF;
+    color: #1E40AF;
+}
+.report-kpi-sales .report-kpi-sub {
+    color: #36579C;
+}
+
+.report-kpi-purchase {
+    background: #FFF7ED;
+    border-color: #FED7AA;
+    color: #9A3412;
+}
+.report-kpi-purchase .report-kpi-sub {
+    color: #9A4D1F;
+}
+
+.report-kpi-profit {
+    background: #ECFDF5;
+    border-color: #BBF7D0;
+    color: #166534;
+}
+.report-kpi-profit .report-kpi-sub {
+    color: #256F43;
+}
+
+.report-sec-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.report-sec-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    flex: none;
+}
+.report-section-daily .report-sec-dot { background: #15803D; }
+.report-section-sales .report-sec-dot { background: #1D4ED8; }
+.report-section-digital .report-sec-dot { background: #0369A1; }
+.report-section-purchase .report-sec-dot { background: #B45309; }
+
+.report-table-daily { border-color: #BBF7D0; }
+.report-table-daily th { background: #ECFDF5; color: #166534; }
+.report-table-daily .table-total-row td { background: #ECFDF5; color: #166534; }
+
+.report-table-sales { border-color: #D2E2FF; }
+.report-table-sales th { background: #EEF4FF; color: #1E40AF; }
+.report-table-sales .table-total-row td { background: #EEF4FF; color: #1E40AF; }
+
+.report-table-digital { border-color: #BAE6FD; }
+.report-table-digital th { background: #F0F9FF; color: #075985; }
+.report-table-digital .table-total-row td { background: #F0F9FF; color: #075985; }
+
+.report-table-purchase { border-color: #FED7AA; }
+.report-table-purchase th { background: #FFF7ED; color: #9A3412; }
+.report-table-purchase .table-total-row td { background: #FFF7ED; color: #9A3412; }
+
+.report-val-sales { color: #1E40AF; font-weight: 600; }
+.report-val-digital { color: #075985; font-weight: 600; }
+.report-val-purchase { color: #9A3412; font-weight: 600; }
+.report-val-profit { color: #166534; font-weight: 600; }
+
+.table-total-row td {
+    background: var(--color-surface-subtle);
+    font-weight: 700;
+}
+
 /* ---------- Tablet >= 640px ---------- */
 @media (min-width: 640px) {
     :root {
         --gutter: 24px;
     }
 
+    .nav-item {
+        padding: 0 12px;
+        font-size: 0.9375rem;
+    }
+
     .kpi-grid {
         grid-template-columns: repeat(2, 1fr);
         gap: 12px;
+    }
+    .kpi-grid.kpi-grid-triple {
+        grid-template-columns: repeat(3, 1fr);
     }
     .kpi-value {
         font-size: 1.5rem;
@@ -1057,6 +1262,23 @@ select:focus-visible {
     .filter-row {
         grid-template-columns: 1fr 1fr auto;
         align-items: end;
+    }
+    .dash-report-btn {
+        grid-column: 3;
+    }
+
+    .report-controls {
+        grid-template-columns: minmax(160px, 220px) 130px auto;
+        align-items: end;
+    }
+    .report-load-btn {
+        grid-column: auto;
+    }
+    .report-kpis {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    .report-kpi-profit {
+        grid-column: 1 / -1;
     }
 
     .filters {
@@ -1187,6 +1409,9 @@ select:focus-visible {
     .kpi-grid {
         grid-template-columns: repeat(2, 1fr);
     }
+    .kpi-grid.kpi-grid-triple {
+        grid-template-columns: repeat(3, 1fr);
+    }
     .kpi-value {
         font-size: 1.75rem;
     }
@@ -1216,7 +1441,7 @@ select:focus-visible {
 }
 
 @media (min-width: 1280px) {
-    .kpi-grid:not(.kpi-grid-pair) {
+    .kpi-grid:not(.kpi-grid-pair):not(.kpi-grid-triple) {
         grid-template-columns: repeat(4, 1fr);
     }
 }

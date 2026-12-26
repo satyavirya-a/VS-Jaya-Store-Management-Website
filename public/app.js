@@ -19,8 +19,15 @@ let activeView = 'dashboard';
 const VIEW_TITLES = {
     dashboard: 'Ringkasan Penjualan',
     items: 'Kelola Stok Barang',
-    transactions: 'Transaksi Barang',
+    transactions: 'Kasir & Histori Transaksi',
     digital: 'Penjualan Produk Digital'
+};
+
+const VIEW_SUBTITLES = {
+    dashboard: 'Pantau pemasukan langsung, keuntungan bersih, dan barang yang perlu segera di-restock.',
+    items: 'Atur harga dasar, harga jual, kategori, dan jumlah stok seluruh produk toko.',
+    transactions: 'Catat penjualan kasir, pembelian restock, dan tinjau detail transaksi.',
+    digital: 'Kelola transaksi Token Listrik, Pulsa, dan top-up DANA dalam satu tempat.'
 };
 
 const DIGITAL_TYPES = {
@@ -331,16 +338,25 @@ function syncSearchBar(viewName) {
     const input = $('global-search');
     const label = $('global-search-label');
     if (viewName === 'digital') {
-        const text = 'Cari tujuan / pelanggan';
+        const text = 'Cari tujuan / pelanggan...';
         input.placeholder = text;
-        if (label) label.textContent = text;
+        if (label) label.textContent = 'Cari tujuan / pelanggan';
         input.value = digitalFilters.query;
     } else {
-        const text = 'Cari nama barang';
+        const text = 'Cari nama barang...';
         input.placeholder = text;
-        if (label) label.textContent = text;
+        if (label) label.textContent = 'Cari nama barang';
         input.value = filters.query;
     }
+}
+
+function updateMobileHeaderMeta(viewName = activeView) {
+    const el = $('mobile-header-meta');
+    if (!el) return;
+    if (viewName === 'dashboard') el.textContent = formatDateOnly(todayLocal());
+    else if (viewName === 'items') el.textContent = `${items.length} barang`;
+    else if (viewName === 'transactions') el.textContent = 'Kasir';
+    else if (viewName === 'digital') el.textContent = 'Digital';
 }
 
 function showView(name) {
@@ -351,9 +367,15 @@ function showView(name) {
         if (a.dataset.target === name) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
     });
+    document.querySelectorAll('[data-actions-for]').forEach((group) => {
+        group.hidden = group.dataset.actionsFor !== name;
+    });
     $('page-title').textContent = VIEW_TITLES[name];
+    const sub = $('page-subtitle');
+    if (sub) sub.textContent = VIEW_SUBTITLES[name] || '';
     document.title = `${VIEW_TITLES[name]} | Toko VS Jaya`;
     syncSearchBar(name);
+    updateMobileHeaderMeta(name);
     window.scrollTo(0, 0);
 }
 
@@ -602,35 +624,40 @@ function renderMonthlyReport(data) {
     }
 }
 
-function drawPdfSectionHeading(doc, title, y, accentColor) {
-    doc.setFillColor(...accentColor);
-    doc.roundedRect(14, y - 3.6, 3.2, 4.4, 1, 1, 'F');
+function drawPdfSectionHeading(doc, num, title, y) {
+    doc.setFillColor(239, 244, 255);
+    doc.roundedRect(14, y - 4.1, 8.5, 5.4, 1.4, 1.4, 'F');
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(29, 78, 216);
+    doc.text(num, 18.25, y - 0.3, { align: 'center' });
+
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
-    doc.setTextColor(33, 35, 37);
-    doc.text(title, 19.5, y);
+    doc.setTextColor(11, 28, 48);
+    doc.text(title, 25, y);
 }
 
-function drawPdfSummaryCard(doc, { x, y, w, h, label, value, sub, bg, border, titleColor, subColor }) {
+function drawPdfSummaryCard(doc, { x, y, w, h, label, value, sub, bg, border, labelColor, valueColor, subColor }) {
     doc.setFillColor(...bg);
     doc.setDrawColor(...border);
-    doc.setLineWidth(0.35);
-    doc.roundedRect(x, y, w, h, 3.5, 3.5, 'FD');
+    doc.setLineWidth(0.3);
+    doc.roundedRect(x, y, w, h, 3, 3, 'FD');
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
-    doc.setTextColor(...titleColor);
-    doc.text(label.toUpperCase(), x + 5, y + 6.8);
+    doc.setFontSize(7.5);
+    doc.setTextColor(...labelColor);
+    doc.text(label, x + 4.5, y + 6.5);
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
-    doc.setTextColor(...titleColor);
-    doc.text(value, x + 5, y + 15.2);
+    doc.setFontSize(13);
+    doc.setTextColor(...valueColor);
+    doc.text(value, x + 4.5, y + 14.5);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8);
+    doc.setFontSize(7.2);
     doc.setTextColor(...subColor);
-    doc.text(sub, x + 5, y + 21.2);
+    doc.text(sub, x + 4.5, y + 20.5);
 }
 
 function exportReportPdf() {
@@ -641,7 +668,7 @@ function exportReportPdf() {
     }
 
     const btn = $('btn-export-pdf');
-    const prevText = btn.textContent;
+    const prevHtml = btn.innerHTML;
     btn.textContent = 'Menyiapkan PDF...';
     btn.disabled = true;
 
@@ -657,106 +684,96 @@ function exportReportPdf() {
         const pageW = doc.internal.pageSize.getWidth();
         const contentW = pageW - 28;
 
-        const inkDark = [33, 35, 37];
-        const mutedGray = [90, 102, 120];
-        const lineBorder = [226, 232, 240];
+        // Slate-Blue Crisp palette (matching Stitch LaporanKeuanganPDF)
+        const inkDark = [11, 28, 48];
+        const mutedSlate = [67, 70, 85];
+        const lineBorder = [213, 219, 232];
+        const primaryBlue = [29, 78, 216];
+        const onPrimarySoft = [220, 225, 255];
+        const secondaryBlue = [0, 99, 152];
+        const secondaryBg = [231, 242, 255];
+        const secondaryText = [0, 71, 110];
+        const surfaceLow = [239, 244, 255];
+        const surfaceAlt = [248, 249, 255];
+        const warningText = [120, 53, 15];
 
-        const salesBlue = [29, 78, 216];
-        const salesText = [30, 64, 175];
-        const salesBg = [238, 244, 255];
-        const salesBorder = [210, 226, 255];
-        const salesAlt = [248, 251, 255];
-
-        const digSky = [3, 105, 161];
-        const digText = [7, 89, 133];
-        const digBg = [240, 249, 255];
-        const digAlt = [248, 252, 255];
-
-        const purchAmber = [180, 83, 9];
-        const purchText = [154, 52, 18];
-        const purchBg = [255, 247, 237];
-        const purchBorder = [254, 215, 170];
-        const purchAlt = [255, 251, 245];
-
-        const profitGreen = [21, 128, 61];
-        const profitText = [22, 101, 52];
-        const profitBg = [236, 253, 245];
-        const profitBorder = [187, 247, 208];
-        const profitAlt = [245, 253, 248];
-
-        // Header banner dokumen
-        doc.setFillColor(...salesBg);
-        doc.setDrawColor(...salesBorder);
-        doc.setLineWidth(0.35);
-        doc.roundedRect(14, 10, contentW, 22, 3.5, 3.5, 'FD');
-
-        doc.setFillColor(...salesBlue);
-        doc.roundedRect(14, 10, 3.5, 22, 1.5, 1.5, 'F');
-
+        // Document Header (clean white with royal blue mark & bottom rule)
+        doc.setFillColor(...primaryBlue);
+        doc.roundedRect(14, 12, 10, 10, 2, 2, 'F');
         doc.setFont('helvetica', 'bold');
-        doc.setFontSize(14);
-        doc.setTextColor(...salesText);
-        doc.text('TOKO VS JAYA', 22, 18.5);
-
-        doc.setFont('helvetica', 'normal');
         doc.setFontSize(9.5);
-        doc.setTextColor(...inkDark);
-        doc.text('Laporan Keuangan Bulanan', 22, 24.5);
+        doc.setTextColor(255, 255, 255);
+        doc.text('VS', 19, 18.3, { align: 'center' });
 
-        // Badge periode di sisi kanan header
-        doc.setFillColor(...salesBlue);
-        const badgeText = periodLabel.toUpperCase();
-        const badgeW = Math.max(36, doc.getTextWidth(badgeText) + 10);
-        doc.roundedRect(pageW - 14 - badgeW - 4, 13.5, badgeW, 7, 3.5, 3.5, 'F');
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8);
-        doc.setTextColor(255, 255, 255);
-        doc.text(badgeText, pageW - 14 - 4 - badgeW / 2, 18.2, { align: 'center' });
+        doc.setTextColor(...primaryBlue);
+        doc.text('TOKO VS JAYA', 27.5, 15.5);
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13.5);
+        doc.setTextColor(...inkDark);
+        doc.text('Laporan Keuangan Bulanan', 27.5, 21.5);
+
+        // Period badge on right
+        doc.setFillColor(...secondaryBg);
+        const badgeW = Math.max(30, doc.getTextWidth(periodLabel) * 0.62 + 12);
+        doc.roundedRect(pageW - 14 - badgeW, 11.5, badgeW, 6.2, 3.1, 3.1, 'F');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(...secondaryText);
+        doc.text(periodLabel, pageW - 14 - badgeW / 2, 15.6, { align: 'center' });
 
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(7.5);
-        doc.setTextColor(...mutedGray);
-        doc.text(`Dicetak: ${printedAt}`, pageW - 18, 27.5, { align: 'right' });
+        doc.setTextColor(...mutedSlate);
+        doc.text(`Dicetak: ${printedAt}`, pageW - 14, 21.5, { align: 'right' });
 
-        // 1. Ringkasan Keuangan (2 kartu atas + 1 kartu penuh bawah)
-        let nextY = 40;
-        drawPdfSectionHeading(doc, '1. Ringkasan Keuangan', nextY, salesBlue);
+        doc.setDrawColor(...lineBorder);
+        doc.setLineWidth(0.35);
+        doc.line(14, 26.5, pageW - 14, 26.5);
 
-        const gap = 4;
-        const halfW = (contentW - gap) / 2;
-        const cardH = 25;
-        const row1Y = nextY + 3.5;
+        // 01. Ringkasan Keuangan (3 equal cards: Penjualan, Pembelian, Hero Keuntungan)
+        let nextY = 35;
+        drawPdfSectionHeading(doc, '01', 'Ringkasan Keuangan', nextY);
+
+        const gap = 3.5;
+        const colW = (contentW - gap * 2) / 3;
+        const cardH = 24.5;
+        const cardY = nextY + 3.5;
 
         drawPdfSummaryCard(doc, {
-            x: 14, y: row1Y, w: halfW, h: cardH,
+            x: 14, y: cardY, w: colW, h: cardH,
             label: 'Total Penjualan',
             value: formatRpRound(summary.totalPenjualan),
             sub: digCount > 0
-                ? `${summary.jumlahTransaksiPenjualan} transaksi (${physCount} barang, ${digCount} digital)`
-                : `${summary.jumlahTransaksiPenjualan} transaksi penjualan bulan ini`,
-            bg: salesBg, border: salesBorder, titleColor: salesText, subColor: [54, 87, 156]
+                ? `${summary.jumlahTransaksiPenjualan} tx (${physCount} brg, ${digCount} digital)`
+                : `${summary.jumlahTransaksiPenjualan} transaksi penjualan`,
+            bg: surfaceLow, border: lineBorder,
+            labelColor: secondaryBlue, valueColor: inkDark, subColor: mutedSlate
         });
 
         drawPdfSummaryCard(doc, {
-            x: 14 + halfW + gap, y: row1Y, w: halfW, h: cardH,
+            x: 14 + colW + gap, y: cardY, w: colW, h: cardH,
             label: 'Total Pembelian',
             value: formatRpRound(summary.totalPembelian),
-            sub: `${summary.jumlahTransaksiPembelian} transaksi pembelian bulan ini`,
-            bg: purchBg, border: purchBorder, titleColor: purchText, subColor: [154, 77, 31]
+            sub: `${summary.jumlahTransaksiPembelian} transaksi pembelian`,
+            bg: [255, 255, 255], border: lineBorder,
+            labelColor: warningText, valueColor: inkDark, subColor: mutedSlate
         });
 
-        const row2Y = row1Y + cardH + gap;
         drawPdfSummaryCard(doc, {
-            x: 14, y: row2Y, w: contentW, h: cardH,
+            x: 14 + (colW + gap) * 2, y: cardY, w: colW, h: cardH,
             label: 'Total Keuntungan',
             value: formatRpRound(summary.totalKeuntungan),
-            sub: `Akumulasi keuntungan bersih dari ${daily.length} hari aktif pada ${periodLabel}`,
-            bg: profitBg, border: profitBorder, titleColor: profitText, subColor: [37, 111, 67]
+            sub: `Dari ${daily.length} hari aktif`,
+            bg: primaryBlue, border: primaryBlue,
+            labelColor: onPrimarySoft, valueColor: [255, 255, 255], subColor: onPrimarySoft
         });
 
-        // 2. Keuntungan Harian
-        nextY = row2Y + cardH + 10;
-        drawPdfSectionHeading(doc, '2. Keuntungan Harian (Hari dengan Transaksi)', nextY, profitGreen);
+        // 02. Keuntungan Harian
+        nextY = cardY + cardH + 10;
+        drawPdfSectionHeading(doc, '02', 'Keuntungan Harian (Hari dengan Transaksi)', nextY);
 
         const dailyTotalSales = daily.reduce((s, d) => s + d.penjualan, 0);
         const dailyTotalPurchase = daily.reduce((s, d) => s + d.pembelian, 0);
@@ -779,27 +796,27 @@ function exportReportPdf() {
             ]],
             showFoot: 'lastPage',
             theme: 'grid',
-            headStyles: { fillColor: profitGreen, textColor: 255, fontSize: 8.5, fontStyle: 'bold', cellPadding: 2.5 },
-            footStyles: { fillColor: profitBg, textColor: profitText, fontStyle: 'bold', fontSize: 8.5, cellPadding: 2.5 },
-            alternateRowStyles: { fillColor: profitAlt },
-            styles: { fontSize: 8.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2.2 },
+            headStyles: { fillColor: surfaceLow, textColor: mutedSlate, fontSize: 8, fontStyle: 'bold', cellPadding: 2.5 },
+            footStyles: { fillColor: surfaceLow, textColor: inkDark, fontStyle: 'bold', fontSize: 8, cellPadding: 2.5 },
+            alternateRowStyles: { fillColor: surfaceAlt },
+            styles: { fontSize: 8, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2.2 },
             columnStyles: {
-                1: { halign: 'right', textColor: salesText },
-                2: { halign: 'right', textColor: purchText },
-                3: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                1: { halign: 'right' },
+                2: { halign: 'right', textColor: mutedSlate },
+                3: { halign: 'right', textColor: primaryBlue, fontStyle: 'bold' }
             },
             margin: { left: 14, right: 14, bottom: 16 }
         });
 
-        // 3. Rincian Barang Penjualan
+        // 03. Rincian Barang Penjualan
         nextY = doc.lastAutoTable.finalY + 10;
         if (nextY > 235) { doc.addPage(); nextY = 18; }
-        drawPdfSectionHeading(doc, '3. Rincian Barang Penjualan', nextY, salesBlue);
+        drawPdfSectionHeading(doc, '03', 'Rincian Barang Penjualan', nextY);
 
         if (salesItems.length === 0) {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(9);
-            doc.setTextColor(...mutedGray);
+            doc.setTextColor(...mutedSlate);
             doc.text('Tidak ada penjualan barang pada bulan ini.', 14, nextY + 6);
             nextY += 12;
         } else {
@@ -820,32 +837,33 @@ function exportReportPdf() {
                     formatRpRound(i.subtotal),
                     formatRpRound(i.keuntungan)
                 ]),
-                foot: [['Total', '', '', '', String(salesQty), '', formatRpRound(salesSub), formatRpRound(salesProfit)]],
+                foot: [['Total Penjualan Barang', '', '', '', String(salesQty), '', formatRpRound(salesSub), formatRpRound(salesProfit)]],
                 showFoot: 'lastPage',
                 theme: 'grid',
-                headStyles: { fillColor: salesBlue, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
-                footStyles: { fillColor: salesBg, textColor: salesText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
-                alternateRowStyles: { fillColor: salesAlt },
+                headStyles: { fillColor: surfaceLow, textColor: mutedSlate, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: surfaceLow, textColor: inkDark, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: surfaceAlt },
                 styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
                 columnStyles: {
+                    1: { textColor: mutedSlate },
                     4: { halign: 'right' },
                     5: { halign: 'right' },
-                    6: { halign: 'right', textColor: salesText, fontStyle: 'bold' },
-                    7: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                    6: { halign: 'right', fontStyle: 'bold' },
+                    7: { halign: 'right', textColor: primaryBlue, fontStyle: 'bold' }
                 },
                 margin: { left: 14, right: 14, bottom: 16 }
             });
             nextY = doc.lastAutoTable.finalY + 10;
         }
 
-        // 4. Rincian Penjualan Produk Digital
+        // 04. Rincian Penjualan Produk Digital
         if (nextY > 235) { doc.addPage(); nextY = 18; }
-        drawPdfSectionHeading(doc, '4. Rincian Penjualan Produk Digital', nextY, digSky);
+        drawPdfSectionHeading(doc, '04', 'Rincian Penjualan Produk Digital', nextY);
 
         if (digitalRows.length === 0) {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(9);
-            doc.setTextColor(...mutedGray);
+            doc.setTextColor(...mutedSlate);
             doc.text('Tidak ada penjualan produk digital pada bulan ini.', 14, nextY + 6);
             nextY += 12;
         } else {
@@ -869,9 +887,7 @@ function exportReportPdf() {
                 ]),
                 foot: [[
                     `Total (${digitalRows.length} tx)`,
-                    '',
-                    '',
-                    '',
+                    '', '', '',
                     formatRpRound(digNominal),
                     formatRpRound(digModal),
                     formatRpRound(digJual),
@@ -879,29 +895,30 @@ function exportReportPdf() {
                 ]],
                 showFoot: 'lastPage',
                 theme: 'grid',
-                headStyles: { fillColor: digSky, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
-                footStyles: { fillColor: digBg, textColor: digText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
-                alternateRowStyles: { fillColor: digAlt },
+                headStyles: { fillColor: surfaceLow, textColor: mutedSlate, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: surfaceLow, textColor: inkDark, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: surfaceAlt },
                 styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
                 columnStyles: {
+                    1: { textColor: mutedSlate },
                     4: { halign: 'right' },
                     5: { halign: 'right' },
-                    6: { halign: 'right', textColor: digText, fontStyle: 'bold' },
-                    7: { halign: 'right', textColor: profitText, fontStyle: 'bold' }
+                    6: { halign: 'right', fontStyle: 'bold' },
+                    7: { halign: 'right', textColor: primaryBlue, fontStyle: 'bold' }
                 },
                 margin: { left: 14, right: 14, bottom: 16 }
             });
             nextY = doc.lastAutoTable.finalY + 10;
         }
 
-        // 5. Rincian Barang Pembelian
+        // 05. Rincian Barang Pembelian
         if (nextY > 235) { doc.addPage(); nextY = 18; }
-        drawPdfSectionHeading(doc, '5. Rincian Barang Pembelian', nextY, purchAmber);
+        drawPdfSectionHeading(doc, '05', 'Rincian Barang Pembelian', nextY);
 
         if (purchaseItems.length === 0) {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(9);
-            doc.setTextColor(...mutedGray);
+            doc.setTextColor(...mutedSlate);
             doc.text('Tidak ada pembelian barang pada bulan ini.', 14, nextY + 6);
         } else {
             const purchaseQty = purchaseItems.reduce((s, i) => s + i.jumlah, 0);
@@ -919,23 +936,24 @@ function exportReportPdf() {
                     formatRpRound(i.harga_satuan),
                     formatRpRound(i.subtotal)
                 ]),
-                foot: [['Total', '', '', '', String(purchaseQty), '', formatRpRound(purchaseSub)]],
+                foot: [['Total Pembelian Stok', '', '', '', String(purchaseQty), '', formatRpRound(purchaseSub)]],
                 showFoot: 'lastPage',
                 theme: 'grid',
-                headStyles: { fillColor: purchAmber, textColor: 255, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
-                footStyles: { fillColor: purchBg, textColor: purchText, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
-                alternateRowStyles: { fillColor: purchAlt },
+                headStyles: { fillColor: surfaceLow, textColor: mutedSlate, fontSize: 7.5, fontStyle: 'bold', cellPadding: 2.2 },
+                footStyles: { fillColor: surfaceLow, textColor: inkDark, fontStyle: 'bold', fontSize: 7.5, cellPadding: 2.2 },
+                alternateRowStyles: { fillColor: surfaceAlt },
                 styles: { fontSize: 7.5, textColor: inkDark, lineColor: lineBorder, lineWidth: 0.2, cellPadding: 2 },
                 columnStyles: {
+                    1: { textColor: mutedSlate },
                     4: { halign: 'right' },
                     5: { halign: 'right' },
-                    6: { halign: 'right', textColor: purchText, fontStyle: 'bold' }
+                    6: { halign: 'right', fontStyle: 'bold' }
                 },
                 margin: { left: 14, right: 14, bottom: 16 }
             });
         }
 
-        // Nomor halaman di footer setiap halaman
+        // Footer nomor halaman
         const pageCount = doc.internal.getNumberOfPages();
         const pageH = doc.internal.pageSize.getHeight();
         for (let p = 1; p <= pageCount; p++) {
@@ -945,7 +963,7 @@ function exportReportPdf() {
             doc.line(14, pageH - 12, pageW - 14, pageH - 12);
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
-            doc.setTextColor(...mutedGray);
+            doc.setTextColor(...mutedSlate);
             doc.text(`Toko VS Jaya | Laporan Keuangan ${periodLabel}`, 14, pageH - 7.5);
             doc.text(`Halaman ${p} dari ${pageCount}`, pageW - 14, pageH - 7.5, { align: 'right' });
         }
@@ -956,16 +974,21 @@ function exportReportPdf() {
         console.error('PDF Export Error:', err);
         showToast(`Gagal membuat PDF: ${err.message}`, { type: 'error' });
     } finally {
-        btn.textContent = prevText;
+        btn.innerHTML = prevHtml;
         btn.disabled = !currentReport;
     }
 }
 
 async function loadLowStock() {
     showLoadingOnce('low');
+    const countBadge = $('low-stock-count');
     try {
         const data = await fetchJson('/api/items/lowstock');
         loaded.low = true;
+        if (countBadge) {
+            countBadge.textContent = String(data.length);
+            countBadge.hidden = data.length === 0;
+        }
         if (data.length === 0) {
             $('low-cards').innerHTML = '';
             $('low-stock-body').innerHTML = '';
@@ -977,30 +1000,31 @@ async function loadLowStock() {
             });
             return;
         }
-        $('low-cards').innerHTML = data.map((item) => `
-            <li class="card">
-                <div class="item-top">
-                    <div class="item-title">
-                        <p class="item-name">${esc(item.nama_produk)}</p>
-                        <p class="meta">${esc(item.merek && item.merek !== '-' ? item.merek : 'Tanpa merek')}</p>
-                    </div>
+        $('low-cards').innerHTML = data.map((item) => {
+            const meta = [item.merek && item.merek !== '-' ? item.merek : 'Tanpa merek', formatRp(item.harga_dasar)].join(' · ');
+            return `
+            <li class="card card-low">
+                <div class="item-title">
+                    <p class="item-name">${esc(item.nama_produk)}</p>
+                    <p class="meta tnum">${esc(meta)}</p>
+                </div>
+                <div class="card-low-right">
+                    <strong class="tnum">${esc(item.stok)}</strong>
                     ${statusBadge(item.stok)}
                 </div>
-                <dl class="item-prices">
-                    <div><dt>Harga dasar</dt><dd>${formatRp(item.harga_dasar)}</dd></div>
-                    <div><dt>Stok</dt><dd>${esc(item.stok)}</dd></div>
-                </dl>
-            </li>`).join('');
+            </li>`;
+        }).join('');
         $('low-stock-body').innerHTML = data.map((item) => `
             <tr>
-                <td>${esc(item.nama_produk)}</td>
-                <td>${esc(item.merek || '-')}</td>
+                <td><strong>${esc(item.nama_produk)}</strong></td>
+                <td class="meta">${esc(item.merek || '-')}</td>
                 <td class="num">${formatRp(item.harga_dasar)}</td>
-                <td class="num"><strong>${esc(item.stok)}</strong> ${statusBadge(item.stok)}</td>
+                <td class="num"><div class="cell-stock"><strong>${esc(item.stok)}</strong> ${statusBadge(item.stok)}</div></td>
             </tr>`).join('');
         setListState('low', 'ready');
     } catch (e) {
         console.error('Low stock error:', e);
+        if (countBadge) countBadge.hidden = true;
         setListState('low', 'error', {
             title: 'Daftar stok menipis gagal dimuat',
             message: e.message,
@@ -1135,44 +1159,55 @@ function renderItems(data) {
     }
 
     cards.innerHTML = data.map((item) => {
-        const s = stockStatus(item.stok);
-        const meta = [item.merek && item.merek !== '-' ? item.merek : '', item.jenis_produk].filter(Boolean).join(' · ');
+        const meta = [item.jenis_produk, item.merek && item.merek !== '-' ? item.merek : ''].filter(Boolean).join(' · ');
         return `
         <li class="card">
             <div class="item-top">
-                ${itemThumb(item)}
-                <div class="item-title">
-                    <p class="item-name">${esc(item.nama_produk)}</p>
-                    <p class="meta">${esc(meta)}</p>
+                <div class="item-identity">
+                    ${itemThumb(item)}
+                    <div class="item-title">
+                        <p class="item-name">${esc(item.nama_produk)}</p>
+                        <p class="meta">${esc(meta)}</p>
+                    </div>
                 </div>
                 ${statusBadge(item.stok)}
             </div>
-            <dl class="item-prices">
-                <div><dt>Harga dasar</dt><dd>${formatRp(item.harga_dasar)}</dd></div>
-                <div><dt>Harga jual</dt><dd>${formatRp(item.harga_jual)}</dd></div>
+            <dl class="card-metrics-strip">
+                <div><dt>Stok</dt><dd>${esc(item.stok)}</dd></div>
+                <div><dt>Dasar</dt><dd>${formatRp(item.harga_dasar)}</dd></div>
+                <div><dt>Jual</dt><dd class="is-accent">${formatRp(item.harga_jual)}</dd></div>
             </dl>
             <div class="item-bottom">
-                <p class="stock is-${s.key}">Stok <strong class="tnum">${esc(item.stok)}</strong></p>
+                <span class="meta">Kelola produk</span>
                 ${itemActions(item)}
             </div>
         </li>`;
     }).join('');
 
-    body.innerHTML = data.map((item) => {
-        const s = stockStatus(item.stok);
-        return `
+    body.innerHTML = data.map((item) => `
         <tr>
             <td><div class="cell-product">${itemThumb(item)}<strong>${esc(item.nama_produk)}</strong></div></td>
-            <td>${esc(item.jenis_produk)}</td>
-            <td>${esc(item.merek || '-')}</td>
-            <td class="num"><span class="stock is-${s.key}"><strong>${esc(item.stok)}</strong></span> ${statusBadge(item.stok)}</td>
+            <td class="meta">${esc(item.jenis_produk)}</td>
+            <td class="meta">${esc(item.merek || '-')}</td>
+            <td class="num"><div class="cell-stock"><strong>${esc(item.stok)}</strong> ${statusBadge(item.stok)}</div></td>
             <td class="num">${formatRp(item.harga_dasar)}</td>
-            <td class="num">${formatRp(item.harga_jual)}</td>
-            <td>${itemActions(item)}</td>
-        </tr>`;
-    }).join('');
+            <td class="num"><strong>${formatRp(item.harga_jual)}</strong></td>
+            <td class="num">${itemActions(item)}</td>
+        </tr>`).join('');
 
+    updateMobileHeaderMeta();
     setListState('items', 'ready');
+}
+
+function updateItemMarginPreview() {
+    const beli = parseInt($('item-harga-beli').value, 10) || 0;
+    const jual = parseInt($('item-harga-jual').value, 10) || 0;
+    const margin = jual - beli;
+    const box = $('item-margin-box');
+    const out = $('item-margin-preview');
+    if (!box || !out) return;
+    out.textContent = margin > 0 ? `+ ${formatRp(margin)}` : formatRp(margin);
+    box.classList.toggle('is-loss', margin < 0);
 }
 
 function setCustomCategory(on) {
@@ -1191,8 +1226,11 @@ function openAddItem() {
     $('item-form').reset();
     $('item-id').value = '';
     $('item-modal').dataset.specs = '{}';
+    const imgName = $('item-image-name');
+    if (imgName) imgName.textContent = 'Pilih foto produk';
     if (customCategory) setCustomCategory(false);
     $('item-kategori').dispatchEvent(new Event('change'));
+    updateItemMarginPreview();
     $('item-modal-title').textContent = 'Tambah Barang Baru';
     openModal('item-modal');
 }
@@ -1208,7 +1246,10 @@ function editItem(item) {
     $('item-harga-jual').value = item.harga_jual;
     $('item-stok').value = item.stok;
     $('item-modal').dataset.specs = item.spesifikasi || '{}';
+    const imgName = $('item-image-name');
+    if (imgName) imgName.textContent = item.image_url ? 'Ganti foto produk' : 'Pilih foto produk';
     $('item-kategori').dispatchEvent(new Event('change'));
+    updateItemMarginPreview();
     $('item-modal-title').textContent = 'Edit Barang';
     openModal('item-modal');
 }
@@ -1257,6 +1298,8 @@ async function openItemHistory(item) {
 
 function buildDynamicForm(kategori, existingData = {}) {
     const container = $('dynamic-specs-fields');
+    const legend = $('dynamic-specs-legend');
+    if (legend) legend.textContent = kategori ? `Spesifikasi Tambahan (${kategori})` : 'Spesifikasi Tambahan';
     const fields = specTemplates[kategori] || [];
     container.innerHTML = '';
 
@@ -1495,24 +1538,26 @@ function renderTransactions(data) {
 
     $('tx-cards').innerHTML = data.map((tx) => `
         <li class="card">
-            <div class="item-top">
-                <div class="item-title"><p class="item-name tnum">${txCode(tx.id)}</p></div>
-                ${typeBadge(tx.tipe_transaksi)}
+            <div class="tx-card-head">
+                <div class="tx-card-id">
+                    <span class="item-name tnum">${txCode(tx.id)}</span>
+                    ${typeBadge(tx.tipe_transaksi)}
+                </div>
+                <span class="meta tnum">${esc(formatDateShort(tx.tanggal))}</span>
             </div>
-            <div class="tx-mid">
-                <p class="meta">${esc(formatDate(tx.tanggal))}</p>
+            <div class="item-bottom">
                 <p class="tx-amount">${formatRp(tx.total_transaksi)}</p>
+                ${txActions(tx)}
             </div>
-            ${txActions(tx)}
         </li>`).join('');
 
     $('transactions-table-body').innerHTML = data.map((tx) => `
         <tr>
             <td class="tnum"><strong>${txCode(tx.id)}</strong></td>
-            <td>${esc(formatDate(tx.tanggal))}</td>
+            <td class="meta tnum">${esc(formatDateShort(tx.tanggal))}</td>
             <td>${typeBadge(tx.tipe_transaksi)}</td>
             <td class="num"><strong>${formatRp(tx.total_transaksi)}</strong></td>
-            <td>${txActions(tx)}</td>
+            <td class="num">${txActions(tx)}</td>
         </tr>`).join('');
 
     setListState('tx', 'ready');
@@ -1587,6 +1632,8 @@ function promptQuickRestock(item, requestedQty = 1) {
 
 function resetTxSearch() {
     $('tx-item-search').value = '';
+    const countEl = $('tx-search-count');
+    if (countEl) countEl.textContent = '';
     $('tx-search-results').innerHTML = '<li class="result-hint">Ketik minimal 2 huruf untuk mencari barang.</li>';
 }
 
@@ -1599,6 +1646,12 @@ function openTxModal(type, prefilledItem = null) {
     $('tx-date').value = now.toISOString().slice(0, 16);
 
     $('tx-modal-title').textContent = type === 'PENJUALAN' ? 'Catat Penjualan' : 'Restock / Beli Barang';
+    const sub = $('tx-modal-subtitle');
+    if (sub) {
+        sub.textContent = type === 'PENJUALAN'
+            ? 'Cari barang lalu masukkan ke keranjang'
+            : 'Cari barang untuk restock dan perbarui harga beli';
+    }
     resetTxSearch();
 
     if (prefilledItem) {
@@ -1620,7 +1673,10 @@ function openTxModal(type, prefilledItem = null) {
 
 function renderTxSearchResults(results) {
     const container = $('tx-search-results');
+    const countEl = $('tx-search-count');
     const tipe = $('tx-type').value;
+
+    if (countEl) countEl.textContent = `${results.length} cocok`;
 
     if (results.length === 0) {
         container.innerHTML = '<li class="result-hint">Tidak ada barang yang cocok.</li>';
@@ -1629,10 +1685,12 @@ function renderTxSearchResults(results) {
 
     container.innerHTML = results.map((item) => {
         const unavailable = item.stok <= 0;
+        const s = stockStatus(item.stok);
         const name = esc(brandPrefix(item) + item.nama_produk);
-        const stock = unavailable
-            ? `<span class="is-stock-warning">Stok: ${esc(item.stok)} ${item.stok < 0 ? '(minus)' : '(habis)'}</span>`
-            : `Stok: <strong>${esc(item.stok)}</strong>`;
+        const stockPill = `<span class="badge badge-${s.key} tnum">Stok ${esc(item.stok)}</span>`;
+        const priceLabel = tipe === 'PENJUALAN'
+            ? `Jual ${formatRp(item.harga_jual)}`
+            : `Beli ${formatRp(item.harga_dasar)}`;
         const action = (tipe === 'PENJUALAN' && unavailable)
             ? `<button type="button" class="btn btn-danger-outline btn-sm" data-action="restock-item" data-id="${item.id}" aria-label="Restock ${name}">Restock</button>`
             : `<button type="button" class="btn btn-primary btn-sm" data-action="add-cart" data-id="${item.id}" aria-label="Tambah ${name} ke keranjang">Tambah</button>`;
@@ -1640,7 +1698,10 @@ function renderTxSearchResults(results) {
         <li class="result">
             <div class="result-info">
                 <strong>${name}</strong>
-                <p class="meta tnum">${stock} | Beli ${formatRp(item.harga_dasar)} | Jual ${formatRp(item.harga_jual)}</p>
+                <div class="result-meta-row">
+                    ${stockPill}
+                    <span class="meta tnum">${priceLabel}</span>
+                </div>
             </div>
             ${action}
         </li>`;
@@ -1712,8 +1773,11 @@ function removeFromCart(id) {
 
 function renderCart() {
     const list = $('tx-cart-body');
+    const countBadge = $('tx-cart-count');
     const tipe = $('tx-type').value;
     let total = 0;
+
+    if (countBadge) countBadge.textContent = `${txCart.length} item`;
 
     if (txCart.length === 0) {
         list.innerHTML = '<li class="result-hint">Keranjang masih kosong. Cari barang lalu tekan Tambah.</li>';
@@ -1733,21 +1797,29 @@ function renderCart() {
 
         return `
         <li class="cart-item">
-            <strong>${name}</strong>
-            <p class="meta tnum">Beli ${formatRp(item.harga_dasar)} | Jual ${formatRp(item.harga_jual)}${item.original ? ` | Stok ${esc(item.original.stok)}` : ''}</p>
-            ${warning}
-            <div class="cart-fields">
+            <div class="cart-item-head">
+                <div class="cart-item-title">
+                    <strong>${name}</strong>
+                    <p class="meta tnum">Beli ${formatRp(item.harga_dasar)} · Jual ${formatRp(item.harga_jual)}${item.original ? ` · Stok ${esc(item.original.stok)}` : ''}</p>
+                    ${warning}
+                </div>
+                <button type="button" class="btn btn-icon is-danger" data-action="remove-cart" data-id="${item.id}" aria-label="Hapus ${name} dari keranjang" title="Hapus dari keranjang">${ICONS.trash}</button>
+            </div>
+            <div class="cart-controls">
                 <div class="field">
-                    <label for="cart-price-${item.id}">${tipe === 'PENJUALAN' ? 'Harga jual' : 'Harga beli'}</label>
+                    <label for="cart-price-${item.id}">${tipe === 'PENJUALAN' ? 'Harga Jual' : 'Harga Beli'}</label>
                     <input type="number" id="cart-price-${item.id}" min="0" inputmode="numeric" value="${item.harga_input}" data-cart-price="${item.id}">
                 </div>
                 <div class="field">
                     <label for="cart-qty-${item.id}">Jumlah</label>
-                    <input type="number" id="cart-qty-${item.id}" min="1" ${maxAttr} inputmode="numeric" value="${item.qty}" data-cart-qty="${item.id}">
+                    <div class="stepper">
+                        <button type="button" class="stepper-btn" data-action="dec-cart" data-id="${item.id}" aria-label="Kurangi jumlah ${name}">-</button>
+                        <input type="number" class="stepper-input tnum" id="cart-qty-${item.id}" min="1" ${maxAttr} inputmode="numeric" value="${item.qty}" data-cart-qty="${item.id}">
+                        <button type="button" class="stepper-btn" data-action="inc-cart" data-id="${item.id}" aria-label="Tambah jumlah ${name}">+</button>
+                    </div>
                 </div>
-                <div class="cart-sub"><span>Subtotal</span><strong>${formatRp(subtotal)}</strong></div>
-                <button type="button" class="btn btn-icon is-danger cart-remove" data-action="remove-cart" data-id="${item.id}" aria-label="Hapus ${name} dari keranjang" title="Hapus dari keranjang">${ICONS.close}</button>
             </div>
+            <div class="cart-sub"><span>Subtotal</span><strong>${formatRp(subtotal)}</strong></div>
         </li>`;
     }).join('');
 
@@ -1924,7 +1996,7 @@ function renderDigitalSales() {
 
     $('digital-cards').innerHTML = list.map((d) => {
         const profitVal = Number(d.keuntungan) || 0;
-        const profitClass = profitVal < 0 ? 'is-out' : 'kpi-profit';
+        const profitClass = profitVal < 0 ? 'is-out' : 'is-accent';
         const targetInfo = [
             d.tujuan && d.tujuan !== '-' ? `Tujuan: ${d.tujuan}` : '',
             d.catatan ? d.catatan : ''
@@ -1932,21 +2004,21 @@ function renderDigitalSales() {
 
         return `
         <li class="card">
-            <div class="item-top">
-                <div class="item-title">
-                    <p class="item-name tnum">${digitalCode(d.id)}</p>
-                    <p class="meta">${esc(formatDate(d.tanggal))}</p>
-                    ${targetInfo ? `<p class="meta">${esc(targetInfo)}</p>` : ''}
+            <div class="tx-card-head">
+                <div class="tx-card-id">
+                    <span class="item-name tnum">${digitalCode(d.id)}</span>
+                    ${digitalTypeBadge(d.jenis_produk)}
                 </div>
-                ${digitalTypeBadge(d.jenis_produk)}
+                <span class="meta tnum">${esc(formatDateShort(d.tanggal))}</span>
             </div>
-            <dl class="item-prices-triple">
-                <div><dt>Nominal</dt><dd>${formatRp(d.nominal)}</dd></div>
+            ${targetInfo ? `<p class="meta">${esc(targetInfo)}</p>` : ''}
+            <dl class="card-metrics-strip">
                 <div><dt>Modal</dt><dd>${formatRp(d.harga_modal)}</dd></div>
-                <div><dt>Harga jual</dt><dd>${formatRp(d.harga_jual)}</dd></div>
+                <div><dt>Jual</dt><dd>${formatRp(d.harga_jual)}</dd></div>
+                <div><dt>Untung</dt><dd class="${profitClass}">${formatRp(profitVal)}</dd></div>
             </dl>
             <div class="item-bottom">
-                <p class="stock">Untung <strong class="tnum ${profitClass}">${formatRp(profitVal)}</strong></p>
+                <span class="meta tnum">Nominal ${formatRp(d.nominal)}</span>
                 ${digitalActions(d)}
             </div>
         </li>`;
@@ -1961,18 +2033,27 @@ function renderDigitalSales() {
         return `
         <tr>
             <td class="tnum"><strong>${digitalCode(d.id)}</strong></td>
-            <td>${esc(formatDate(d.tanggal))}</td>
+            <td class="meta tnum">${esc(formatDateShort(d.tanggal))}</td>
             <td>${digitalTypeBadge(d.jenis_produk)}</td>
             <td class="num">${formatRp(d.nominal)}</td>
-            <td>${targetCell}</td>
+            <td class="meta">${targetCell}</td>
             <td class="num">${formatRp(d.harga_modal)}</td>
             <td class="num"><strong>${formatRp(d.harga_jual)}</strong></td>
-            <td class="num ${profitVal > 0 ? 'kpi-profit' : ''}">${formatRp(profitVal)}</td>
-            <td>${digitalActions(d)}</td>
+            <td class="num ${profitVal > 0 ? 'kpi-profit' : ''}"><strong>${formatRp(profitVal)}</strong></td>
+            <td class="num">${digitalActions(d)}</td>
         </tr>`;
     }).join('');
 
     setListState('digital', 'ready');
+}
+
+function setDigitalService(jenis) {
+    const valid = DIGITAL_TYPES[jenis] ? jenis : 'TOKEN_LISTRIK';
+    $('digital-jenis').value = valid;
+    document.querySelectorAll('#digital-jenis-segments [data-digital-service]').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.digitalService === valid));
+    });
+    syncDigitalTargetField(valid);
 }
 
 function syncDigitalTargetField(jenis) {
@@ -1992,7 +2073,7 @@ function updateDigitalProfitPreview() {
     const jual = parseInt($('digital-jual-harga').value, 10) || 0;
     const profit = jual - modal;
 
-    $('digital-profit-preview').textContent = formatRp(profit);
+    $('digital-profit-preview').textContent = profit > 0 ? `+ ${formatRp(profit)}` : formatRp(profit);
     $('digital-profit-box').classList.toggle('is-loss', profit < 0);
 }
 
@@ -2009,9 +2090,8 @@ function applyDigitalNominalPreset(amount) {
 function openAddDigital() {
     $('digital-form').reset();
     $('digital-id').value = '';
-    $('digital-jenis').value = digitalFilters.jenis || 'TOKEN_LISTRIK';
+    setDigitalService(digitalFilters.jenis || 'TOKEN_LISTRIK');
     $('digital-tanggal').value = nowDateTimeLocal();
-    syncDigitalTargetField($('digital-jenis').value);
     updateDigitalProfitPreview();
     $('digital-modal-title').textContent = 'Catat Produk Digital';
     openModal('digital-modal');
@@ -2020,14 +2100,13 @@ function openAddDigital() {
 function editDigitalSale(d) {
     $('digital-form').reset();
     $('digital-id').value = String(d.id);
-    $('digital-jenis').value = d.jenis_produk;
+    setDigitalService(d.jenis_produk);
     $('digital-tanggal').value = toDateTimeLocalInput(d.tanggal);
     $('digital-nominal').value = d.nominal;
     $('digital-tujuan').value = d.tujuan && d.tujuan !== '-' ? d.tujuan : '';
     $('digital-modal-harga').value = d.harga_modal;
     $('digital-jual-harga').value = d.harga_jual;
     $('digital-catatan').value = d.catatan || '';
-    syncDigitalTargetField(d.jenis_produk);
     updateDigitalProfitPreview();
     $('digital-modal-title').textContent = `Edit Transaksi ${digitalCode(d.id)}`;
     openModal('digital-modal');
@@ -2144,6 +2223,12 @@ function bindGlobalEvents() {
             }
         }
 
+        const segBtn = e.target.closest('[data-digital-service]');
+        if (segBtn) {
+            setDigitalService(segBtn.dataset.digitalService);
+            return;
+        }
+
         const btn = e.target.closest('[data-action]');
         if (!btn) return;
         const id = Number(btn.dataset.id);
@@ -2158,6 +2243,16 @@ function bindGlobalEvents() {
             case 'add-cart': addToCart(id); break;
             case 'restock-item': if (item) promptQuickRestock(item, 1); break;
             case 'remove-cart': removeFromCart(id); break;
+            case 'dec-cart': {
+                const c = txCart.find((x) => x.id === id);
+                if (c) updateQty(id, Math.max(1, c.qty - 1));
+                break;
+            }
+            case 'inc-cart': {
+                const c = txCart.find((x) => x.id === id);
+                if (c) updateQty(id, c.qty + 1);
+                break;
+            }
             case 'edit-digital': {
                 const d = digitalSales.find((x) => x.id === id);
                 if (d) editDigitalSale(d);
@@ -2171,10 +2266,10 @@ function bindGlobalEvents() {
         }
     });
 
-    document.querySelectorAll('.nav-item').forEach((link) => {
+    document.querySelectorAll('.nav-item, .brand').forEach((link) => {
         link.addEventListener('click', (e) => {
             e.preventDefault();
-            goTo(link.dataset.target);
+            goTo(link.dataset.target || 'dashboard');
         });
     });
 
@@ -2226,12 +2321,23 @@ function bindItemEvents() {
         buildDynamicForm(e.target.value, defaults);
     });
 
+    $('item-harga-beli').addEventListener('input', updateItemMarginPreview);
+    $('item-harga-jual').addEventListener('input', updateItemMarginPreview);
+    $('item-image').addEventListener('change', (e) => {
+        const label = $('item-image-name');
+        if (!label) return;
+        const file = e.target.files[0];
+        label.textContent = file ? file.name : 'Pilih foto produk';
+    });
+
     $('item-form').addEventListener('submit', submitItemForm);
 }
 
 function bindTransactionEvents() {
     $('btn-new-sale').addEventListener('click', () => openTxModal('PENJUALAN'));
     $('btn-new-purchase').addEventListener('click', () => openTxModal('PEMBELIAN'));
+    const dashSaleBtn = $('btn-dash-new-sale');
+    if (dashSaleBtn) dashSaleBtn.addEventListener('click', () => openTxModal('PENJUALAN'));
 
     $('btn-confirm-restock').addEventListener('click', () => {
         closeModal('restock-prompt-modal');
@@ -2241,6 +2347,8 @@ function bindTransactionEvents() {
     $('tx-item-search').addEventListener('input', (e) => {
         const query = e.target.value.trim().toLowerCase();
         if (query.length < 2) {
+            const countEl = $('tx-search-count');
+            if (countEl) countEl.textContent = '';
             $('tx-search-results').innerHTML = '<li class="result-hint">Ketik minimal 2 huruf untuk mencari barang.</li>';
             return;
         }
@@ -2296,10 +2404,6 @@ function bindDashboardEvents() {
 function bindDigitalEvents() {
     $('btn-add-digital').addEventListener('click', openAddDigital);
 
-    $('digital-jenis').addEventListener('change', (e) => {
-        syncDigitalTargetField(e.target.value);
-    });
-
     ['digital-nominal', 'digital-modal-harga', 'digital-jual-harga'].forEach((id) => {
         $(id).addEventListener('input', updateDigitalProfitPreview);
     });
@@ -2319,10 +2423,16 @@ function init() {
     bindDigitalEvents();
     bindDashboardEvents();
 
+    const today = todayLocal();
+    const todayFormatted = formatDateOnly(today);
+    const monthFormatted = formatMonthLabel(currentMonthLocal());
+    if ($('dash-updated-meta')) $('dash-updated-meta').textContent = `Diperbarui hari ini, ${todayFormatted}`;
+    if ($('dash-today-date')) $('dash-today-date').textContent = todayFormatted;
+    if ($('dash-month-label')) $('dash-month-label').textContent = monthFormatted;
+
     showView(location.hash.slice(1));
     setCustomCategory(false);
 
-    const today = todayLocal();
     $('txlist-start').value = today;
     $('txlist-end').value = today;
     $('digital-start').value = today;

@@ -17,126 +17,239 @@
 <body>
     <a class="skip-link" href="#main">Lewati ke konten</a>
 
-    <!-- Navigasi: bottom bar di mobile dan tablet, sidebar di desktop -->
-    <nav class="nav" aria-label="Menu utama">
-        <p class="nav-brand">Toko VS Jaya</p>
-        <ul class="nav-list">
-            <li><a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">Dashboard</a></li>
-            <li><a class="nav-item" href="#items" data-target="items">Stok Barang</a></li>
-            <li><a class="nav-item" href="#transactions" data-target="transactions">Transaksi Barang</a></li>
-            <li><a class="nav-item" href="#digital" data-target="digital">Produk Digital</a></li>
-        </ul>
-    </nav>
-
-    <div class="shell">
+    <div class="app-frame">
+        <!-- Sticky Top Navigation (Desktop: Brand + Nav + Search; Mobile: Brand + Meta + Search) -->
         <header class="topbar">
-            <h1 class="page-title" id="page-title">Ringkasan Penjualan</h1>
-            <form class="search" id="search-form" role="search">
-                <label class="sr-only" id="global-search-label" for="global-search">Cari nama barang</label>
-                <input type="search" id="global-search" placeholder="Cari nama barang" autocomplete="off">
-                <button type="submit" class="btn btn-primary" id="btn-search">Cari</button>
-            </form>
+            <div class="topbar-inner">
+                <div class="topbar-left">
+                    <a class="brand" href="#dashboard" data-target="dashboard">
+                        <span class="brand-mark" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l1.5-5h15L21 9"/><path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0"/><path d="M5 12v8h14v-8"/><path d="M10 20v-5h4v5"/></svg>
+                        </span>
+                        <span class="brand-name">Toko VS Jaya</span>
+                    </a>
+
+                    <span class="mobile-header-meta tnum" id="mobile-header-meta"></span>
+
+                    <nav class="nav-desktop" aria-label="Menu utama">
+                        <a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                            <span>Dashboard</span>
+                        </a>
+                        <a class="nav-item" href="#items" data-target="items">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                            <span>Stok Barang</span>
+                        </a>
+                        <a class="nav-item" href="#transactions" data-target="transactions">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+                            <span>Transaksi</span>
+                        </a>
+                        <a class="nav-item" href="#digital" data-target="digital">
+                            <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                            <span>Produk Digital</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <form class="search" id="search-form" role="search">
+                    <label class="search-field" for="global-search">
+                        <span class="sr-only" id="global-search-label">Cari nama barang</span>
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input type="search" id="global-search" placeholder="Cari nama barang..." autocomplete="off">
+                    </label>
+                    <button type="submit" class="btn btn-secondary btn-search" id="btn-search">Cari</button>
+                </form>
+            </div>
         </header>
 
         <main class="content" id="main">
+            <!-- Contextual Sub-Header Toolbar -->
+            <div class="sub-header">
+                <div class="sub-header-copy">
+                    <h1 class="page-title" id="page-title">Ringkasan Penjualan</h1>
+                    <p class="page-subtitle" id="page-subtitle">Pantau pemasukan langsung, keuntungan bersih, dan barang yang perlu segera di-restock.</p>
+                </div>
+
+                <div class="sub-header-actions" data-actions-for="dashboard">
+                    <button type="button" class="btn btn-secondary" id="btn-open-report">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/><path d="M9 11h3"/></svg>
+                        <span>Laporan <span class="hide-xs">Keuangan (</span>PDF<span class="hide-xs">)</span></span>
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btn-dash-new-sale">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                        <span>Catat Penjualan</span>
+                    </button>
+                </div>
+
+                <div class="sub-header-actions" data-actions-for="items" hidden>
+                    <button type="button" class="btn btn-secondary" id="btn-import">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                        <span>Import Excel<span class="hide-xs">/CSV</span></span>
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btn-add-item">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                        <span>Tambah Barang</span>
+                    </button>
+                    <input type="file" id="import-file" accept=".csv, .xlsx, .xls" hidden>
+                </div>
+
+                <div class="sub-header-actions" data-actions-for="transactions" hidden>
+                    <button type="button" class="btn btn-secondary" id="btn-new-purchase">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+                        <span>Catat Beli<span class="hide-xs"> (Restock)</span></span>
+                    </button>
+                    <button type="button" class="btn btn-primary" id="btn-new-sale">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                        <span>Catat Penjualan</span>
+                    </button>
+                </div>
+
+                <div class="sub-header-actions sub-header-actions-single" data-actions-for="digital" hidden>
+                    <button type="button" class="btn btn-primary" id="btn-add-digital">
+                        <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                        <span>Catat Produk Digital</span>
+                    </button>
+                </div>
+            </div>
+
             <!-- Dashboard -->
             <section id="dashboard" class="view is-active" aria-labelledby="dash-heading">
-                <h2 class="section-title" id="dash-heading">Penjualan Langsung</h2>
-                <div class="state state-error" id="dash-error" hidden></div>
-                <div class="kpi-grid" id="dash-kpis">
-                    <div class="kpi">
-                        <p class="kpi-label">Pemasukan Hari Ini</p>
-                        <p class="kpi-value tnum" id="dash-income-today">Rp 0</p>
+                <div class="dash-section">
+                    <div class="section-head-bar">
+                        <h2 class="section-title" id="dash-heading">Penjualan Langsung</h2>
+                        <span class="meta tnum" id="dash-updated-meta"></span>
                     </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Keuntungan Hari Ini</p>
-                        <p class="kpi-value tnum kpi-profit" id="dash-profit-today">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Pemasukan Bulan Ini</p>
-                        <p class="kpi-value tnum" id="dash-income-month">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Keuntungan Bulan Ini</p>
-                        <p class="kpi-value tnum kpi-profit" id="dash-profit-month">Rp 0</p>
+
+                    <div class="state state-error" id="dash-error" hidden></div>
+
+                    <div class="kpi-pair-grid" id="dash-kpis">
+                        <!-- Group 1: Hari Ini (White Surface) -->
+                        <article class="kpi-group-card">
+                            <header class="kpi-group-head">
+                                <div class="kpi-group-badges">
+                                    <span class="badge badge-success">Hari Ini</span>
+                                    <span class="meta tnum" id="dash-today-date"></span>
+                                </div>
+                                <svg class="kpi-group-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><rect x="8" y="14" width="3" height="3"/></svg>
+                            </header>
+                            <div class="kpi-group-metrics">
+                                <div class="kpi-metric">
+                                    <p class="kpi-label">Pemasukan Hari Ini</p>
+                                    <p class="kpi-value tnum" id="dash-income-today">Rp 0</p>
+                                </div>
+                                <div class="kpi-metric kpi-metric-divider">
+                                    <p class="kpi-label">Keuntungan Hari Ini</p>
+                                    <p class="kpi-value tnum kpi-profit" id="dash-profit-today">Rp 0</p>
+                                </div>
+                            </div>
+                        </article>
+
+                        <!-- Group 2: Bulan Ini (Tinted Surface) -->
+                        <article class="kpi-group-card kpi-group-tinted">
+                            <header class="kpi-group-head">
+                                <div class="kpi-group-badges">
+                                    <span class="badge badge-info">Bulan Ini</span>
+                                    <span class="meta" id="dash-month-label"></span>
+                                </div>
+                                <svg class="kpi-group-icon kpi-group-icon-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                            </header>
+                            <div class="kpi-group-metrics">
+                                <div class="kpi-metric">
+                                    <p class="kpi-label">Pemasukan Bulan Ini</p>
+                                    <p class="kpi-value tnum" id="dash-income-month">Rp 0</p>
+                                </div>
+                                <div class="kpi-metric kpi-metric-divider">
+                                    <p class="kpi-label">Keuntungan Bulan Ini</p>
+                                    <p class="kpi-value tnum kpi-profit" id="dash-profit-month">Rp 0</p>
+                                </div>
+                            </div>
+                        </article>
                     </div>
                 </div>
 
-                <form class="panel" id="dash-filter-form">
-                    <h2 class="section-title">Penjualan per Periode</h2>
-                    <div class="filter-row">
-                        <div class="field">
-                            <label for="dash-start">Dari tanggal</label>
-                            <input type="date" id="dash-start">
-                        </div>
-                        <div class="field">
-                            <label for="dash-end">Sampai tanggal</label>
-                            <input type="date" id="dash-end">
-                        </div>
-                        <button type="submit" class="btn btn-secondary" id="btn-filter-dash">Tampilkan Penjualan</button>
-                        <button type="button" class="btn btn-primary dash-report-btn" id="btn-open-report">Laporan Keuangan (PDF)</button>
-                    </div>
-                    <div class="kpi-grid kpi-grid-pair" id="custom-filter-results" hidden>
-                        <div class="kpi">
-                            <p class="kpi-label">Pemasukan (periode terpilih)</p>
-                            <p class="kpi-value tnum" id="dash-income-filter">Rp 0</p>
-                        </div>
-                        <div class="kpi">
-                            <p class="kpi-label">Keuntungan bersih (periode terpilih)</p>
-                            <p class="kpi-value tnum kpi-profit" id="dash-profit-filter">Rp 0</p>
-                        </div>
-                    </div>
-                </form>
+                <!-- Split 2-Column Body: Period Filter Left (4 cols), Low Stock Right (8 cols) -->
+                <div class="dash-split">
+                    <section class="dash-split-left" aria-labelledby="period-heading">
+                        <form class="panel period-card" id="dash-filter-form">
+                            <div class="panel-intro">
+                                <h2 class="section-title" id="period-heading">Penjualan per Periode</h2>
+                                <p class="meta">Tampilkan total pemasukan dan keuntungan bersih pada rentang tanggal tertentu.</p>
+                            </div>
+                            <div class="period-fields">
+                                <div class="field">
+                                    <label for="dash-start">Dari tanggal</label>
+                                    <input type="date" id="dash-start">
+                                </div>
+                                <div class="field">
+                                    <label for="dash-end">Sampai tanggal</label>
+                                    <input type="date" id="dash-end">
+                                </div>
+                            </div>
+                            <button type="submit" class="btn btn-secondary btn-block" id="btn-filter-dash">Tampilkan Penjualan</button>
 
-                <div class="section-head">
-                    <h2 class="section-title">Stok Menipis</h2>
-                    <p class="meta">Sisa 3 atau kurang</p>
-                </div>
-                <div class="state" id="low-state" hidden></div>
-                <ul class="card-list" id="low-cards"></ul>
-                <div class="table-wrap" id="low-table-wrap">
-                    <table class="data-table">
-                        <caption class="sr-only">Barang dengan stok menipis</caption>
-                        <thead>
-                            <tr>
-                                <th scope="col">Nama Produk</th>
-                                <th scope="col">Merek</th>
-                                <th scope="col" class="num">Harga Dasar</th>
-                                <th scope="col" class="num">Stok</th>
-                            </tr>
-                        </thead>
-                        <tbody id="low-stock-body"></tbody>
-                    </table>
+                            <div class="period-summary" id="custom-filter-results" hidden>
+                                <div class="period-summary-row">
+                                    <span class="meta">Pemasukan (periode terpilih)</span>
+                                    <strong class="tnum" id="dash-income-filter">Rp 0</strong>
+                                </div>
+                                <div class="period-summary-row period-summary-divider">
+                                    <span class="meta">Keuntungan bersih</span>
+                                    <strong class="tnum kpi-profit" id="dash-profit-filter">Rp 0</strong>
+                                </div>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="dash-split-right" aria-labelledby="low-stock-heading">
+                        <div class="section-head-bar">
+                            <div class="section-head-group">
+                                <h2 class="section-title" id="low-stock-heading">Stok Menipis</h2>
+                                <span class="badge badge-out tnum" id="low-stock-count" role="status" hidden>0</span>
+                            </div>
+                            <p class="meta">Sisa 3 atau kurang</p>
+                        </div>
+
+                        <div class="state" id="low-state" hidden></div>
+                        <ul class="card-list" id="low-cards"></ul>
+                        <div class="table-wrap" id="low-table-wrap">
+                            <table class="data-table">
+                                <caption class="sr-only">Barang dengan stok menipis</caption>
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Nama Produk</th>
+                                        <th scope="col">Merek</th>
+                                        <th scope="col" class="num">Harga Dasar</th>
+                                        <th scope="col" class="num">Stok</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="low-stock-body"></tbody>
+                            </table>
+                        </div>
+                    </section>
                 </div>
             </section>
 
             <!-- Stok Barang -->
             <section id="items" class="view" aria-labelledby="items-heading">
                 <h2 class="sr-only" id="items-heading">Daftar barang</h2>
-                <div class="toolbar">
-                    <button type="button" class="btn btn-primary" id="btn-add-item">Tambah Barang</button>
-                    <button type="button" class="btn btn-secondary" id="btn-import">Import Excel/CSV</button>
-                    <input type="file" id="import-file" accept=".csv, .xlsx, .xls" hidden>
-                </div>
 
-                <div class="filters">
-                    <div class="field field-sort">
-                        <label for="sort-items">Urutkan</label>
-                        <select id="sort-items">
-                            <option value="newest">Terbaru</option>
-                            <option value="stock-asc">Stok terkecil</option>
-                            <option value="stock-desc">Stok terbanyak</option>
-                        </select>
-                    </div>
-                    <div class="field field-chips">
-                        <span class="field-label" id="chips-label">Jenis produk</span>
+                <div class="panel filter-bar">
+                    <div class="filter-bar-chips">
+                        <span class="sr-only" id="chips-label">Jenis produk</span>
                         <div class="chip-row" id="category-chips" role="group" aria-labelledby="chips-label"></div>
                     </div>
-                </div>
-
-                <div class="summary-row">
-                    <p class="meta" id="items-summary" aria-live="polite"></p>
-                    <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filter" hidden>Reset Filter</button>
+                    <div class="filter-bar-controls">
+                        <p class="meta tnum" id="items-summary" aria-live="polite"></p>
+                        <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-filter" hidden>Reset Filter</button>
+                        <label class="sort-inline" for="sort-items">
+                            <span class="sort-label">Urutkan</span>
+                            <select id="sort-items">
+                                <option value="newest">Terbaru</option>
+                                <option value="stock-asc">Stok terkecil</option>
+                                <option value="stock-desc">Stok terbanyak</option>
+                            </select>
+                        </label>
+                    </div>
                 </div>
 
                 <div class="state" id="items-state" hidden></div>
@@ -152,7 +265,7 @@
                                 <th scope="col" class="num">Stok</th>
                                 <th scope="col" class="num">Harga Dasar</th>
                                 <th scope="col" class="num">Harga Jual</th>
-                                <th scope="col">Aksi</th>
+                                <th scope="col" class="num">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="items-table-body"></tbody>
@@ -163,13 +276,9 @@
             <!-- Transaksi Barang -->
             <section id="transactions" class="view" aria-labelledby="tx-heading">
                 <h2 class="sr-only" id="tx-heading">Transaksi barang dan histori</h2>
-                <div class="toolbar">
-                    <button type="button" class="btn btn-primary" id="btn-new-sale">Catat Penjualan</button>
-                    <button type="button" class="btn btn-secondary" id="btn-new-purchase">Catat Beli (Restock)</button>
-                </div>
 
                 <form class="panel" id="txlist-form">
-                    <h2 class="section-title">Histori Transaksi Barang</h2>
+                    <h2 class="section-title">Histori Transaksi</h2>
                     <div class="filter-row">
                         <div class="field">
                             <label for="txlist-start">Dari tanggal</label>
@@ -194,7 +303,7 @@
                                 <th scope="col">Tanggal</th>
                                 <th scope="col">Jenis</th>
                                 <th scope="col" class="num">Total Nilai</th>
-                                <th scope="col">Aksi</th>
+                                <th scope="col" class="num">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="transactions-table-body"></tbody>
@@ -205,13 +314,25 @@
             <!-- Produk Digital -->
             <section id="digital" class="view" aria-labelledby="digital-heading">
                 <h2 class="sr-only" id="digital-heading">Penjualan produk digital</h2>
-                <div class="toolbar">
-                    <button type="button" class="btn btn-primary" id="btn-add-digital">Catat Produk Digital</button>
+
+                <div class="kpi-grid kpi-grid-triple" id="digital-kpis">
+                    <article class="kpi">
+                        <p class="kpi-label">Penjualan Digital (Periode)</p>
+                        <p class="kpi-value tnum" id="digital-total-sales">Rp 0</p>
+                    </article>
+                    <article class="kpi">
+                        <p class="kpi-label">Keuntungan Digital (Periode)</p>
+                        <p class="kpi-value tnum kpi-profit" id="digital-total-profit">Rp 0</p>
+                    </article>
+                    <article class="kpi kpi-tinted">
+                        <p class="kpi-label">Jumlah Transaksi</p>
+                        <p class="kpi-value tnum" id="digital-total-count">0</p>
+                    </article>
                 </div>
 
                 <form class="panel" id="digital-filter-form">
                     <div class="panel-head">
-                        <h2 class="section-title">Filter Produk Digital</h2>
+                        <h2 class="section-title">Histori Produk Digital</h2>
                         <p class="meta" id="digital-period-meta"></p>
                     </div>
                     <div class="filter-row">
@@ -225,8 +346,8 @@
                         </div>
                         <button type="submit" class="btn btn-secondary" id="btn-filter-digital">Filter Histori</button>
                     </div>
-                    <div class="field field-chips">
-                        <span class="field-label" id="digital-chips-label">Jenis layanan</span>
+                    <div class="digital-chips-bar">
+                        <span class="field-label" id="digital-chips-label">Jenis layanan:</span>
                         <div class="chip-row" id="digital-type-chips" role="group" aria-labelledby="digital-chips-label">
                             <button type="button" class="chip" data-digital-type="" aria-pressed="true">Semua</button>
                             <button type="button" class="chip" data-digital-type="TOKEN_LISTRIK" aria-pressed="false">Token Listrik</button>
@@ -235,21 +356,6 @@
                         </div>
                     </div>
                 </form>
-
-                <div class="kpi-grid kpi-grid-triple" id="digital-kpis">
-                    <div class="kpi">
-                        <p class="kpi-label">Total Penjualan</p>
-                        <p class="kpi-value tnum" id="digital-total-sales">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Keuntungan</p>
-                        <p class="kpi-value tnum kpi-profit" id="digital-total-profit">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Jumlah Transaksi</p>
-                        <p class="kpi-value tnum" id="digital-total-count">0</p>
-                    </div>
-                </div>
 
                 <div class="state" id="digital-state" hidden></div>
                 <ul class="card-list" id="digital-cards"></ul>
@@ -262,11 +368,11 @@
                                 <th scope="col">Tanggal</th>
                                 <th scope="col">Jenis</th>
                                 <th scope="col" class="num">Nominal</th>
-                                <th scope="col">Tujuan / Pelanggan</th>
+                                <th scope="col">Tujuan</th>
                                 <th scope="col" class="num">Harga Modal</th>
                                 <th scope="col" class="num">Harga Jual</th>
                                 <th scope="col" class="num">Keuntungan</th>
-                                <th scope="col">Aksi</th>
+                                <th scope="col" class="num">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="digital-table-body"></tbody>
@@ -274,23 +380,54 @@
                 </div>
             </section>
         </main>
+
+        <!-- Mobile Bottom Navigation -->
+        <nav class="nav-mobile" aria-label="Menu utama mobile">
+            <a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a class="nav-item" href="#items" data-target="items">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+                <span>Stok</span>
+            </a>
+            <a class="nav-item" href="#transactions" data-target="transactions">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+                <span>Transaksi</span>
+            </a>
+            <a class="nav-item" href="#digital" data-target="digital">
+                <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                <span>Digital</span>
+            </a>
+        </nav>
     </div>
 
     <div class="toast-region" id="toast-region" aria-live="polite"></div>
 
-    <!-- Form barang -->
+    <!-- Modal: Tambah / Edit Barang -->
     <dialog class="modal" id="item-modal" aria-labelledby="item-modal-title">
         <form class="modal-form" id="item-form">
             <div class="modal-head">
-                <h2 id="item-modal-title">Tambah Barang Baru</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="M12 12v10"/><path d="m3.3 7 8.7 5 8.7-5"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="item-modal-title">Tambah Barang Baru</h2>
+                        <p class="modal-subtitle">Lengkapi detail produk, harga, dan stok awal</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="item-id">
 
                 <div class="field">
                     <label for="item-nama">Nama Produk *</label>
-                    <input type="text" id="item-nama" required>
-                    <p class="hint">Boleh ditambah keterangan, misalnya ukuran atau warna.</p>
+                    <input type="text" id="item-nama" placeholder="Contoh: Lampu LED 12W Putih" required>
+                    <p class="hint">Boleh ditambah keterangan ukuran atau warna.</p>
                 </div>
 
                 <div class="form-row">
@@ -306,12 +443,12 @@
                             </select>
                             <input type="text" id="item-kategori-baru" placeholder="Nama kategori baru"
                                 aria-labelledby="item-kategori-label" hidden>
-                            <button type="button" class="btn btn-secondary" id="btn-toggle-kategori">Kategori Baru</button>
+                            <button type="button" class="btn btn-tinted" id="btn-toggle-kategori">Kategori Baru</button>
                         </div>
                     </div>
                     <div class="field">
                         <label for="item-merk">Merek</label>
-                        <input type="text" id="item-merk">
+                        <input type="text" id="item-merk" placeholder="Contoh: Philips, Broco, Pioline">
                     </div>
                 </div>
 
@@ -326,20 +463,34 @@
                     </div>
                 </div>
 
-                <div class="form-row">
+                <div class="form-row form-row-end">
                     <div class="field">
                         <label for="item-stok">Stok Awal</label>
                         <input type="number" id="item-stok" min="0" value="0" inputmode="numeric">
                     </div>
-                    <div class="field">
-                        <label for="item-image">Gambar Barang</label>
-                        <input type="file" id="item-image" accept="image/*">
+                    <div class="margin-preview" id="item-margin-box" aria-live="polite">
+                        <span class="margin-preview-label">Margin</span>
+                        <strong class="margin-preview-value tnum" id="item-margin-preview">Rp 0</strong>
                     </div>
                 </div>
 
+                <div class="field">
+                    <span class="field-label">Gambar Barang</span>
+                    <label class="upload-drop" for="item-image">
+                        <span class="upload-drop-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                        </span>
+                        <span class="upload-drop-copy">
+                            <strong id="item-image-name">Pilih foto produk</strong>
+                            <span class="hint">PNG atau JPG, opsional</span>
+                        </span>
+                        <input type="file" id="item-image" accept="image/*" class="sr-only">
+                    </label>
+                </div>
+
                 <fieldset class="specs" id="dynamic-specs-container">
-                    <legend>Spesifikasi tambahan (menyesuaikan jenis produk)</legend>
-                    <div id="dynamic-specs-fields">
+                    <legend id="dynamic-specs-legend">Spesifikasi Tambahan</legend>
+                    <div id="dynamic-specs-fields" class="specs-grid">
                         <p class="meta">Pilih jenis produk terlebih dahulu.</p>
                     </div>
                 </fieldset>
@@ -351,11 +502,22 @@
         </form>
     </dialog>
 
-    <!-- Transaksi -->
+    <!-- Modal: Catat Penjualan / Restock -->
     <dialog class="modal modal-wide" id="tx-modal" aria-labelledby="tx-modal-title">
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="tx-modal-title">Catat Penjualan</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="tx-modal-title">Catat Penjualan</h2>
+                        <p class="modal-subtitle" id="tx-modal-subtitle">Cari barang lalu masukkan ke keranjang</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="field">
@@ -365,19 +527,31 @@
                 <div class="tx-layout">
                     <div class="tx-left">
                         <div class="field">
-                            <label for="tx-item-search">Cari barang</label>
-                            <input type="search" id="tx-item-search" placeholder="Ketik minimal 2 huruf" autocomplete="off" autofocus>
+                            <label for="tx-item-search">Cari Barang</label>
+                            <div class="input-icon-wrap">
+                                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                                <input type="search" id="tx-item-search" placeholder="Ketik nama atau merek (min. 2 huruf)..." autocomplete="off" autofocus>
+                            </div>
+                        </div>
+                        <div class="tx-subhead">
+                            <span class="field-label">Hasil Pencarian</span>
+                            <span class="meta tnum" id="tx-search-count"></span>
                         </div>
                         <ul class="result-list" id="tx-search-results"></ul>
                     </div>
                     <div class="tx-right">
-                        <h3 class="section-title">Keranjang</h3>
-                        <ul class="cart-list" id="tx-cart-body"></ul>
+                        <div class="cart-box">
+                            <div class="tx-subhead">
+                                <h3 class="section-title">Keranjang</h3>
+                                <span class="badge badge-info tnum" id="tx-cart-count">0 item</span>
+                            </div>
+                            <ul class="cart-list" id="tx-cart-body"></ul>
+                        </div>
                     </div>
                 </div>
             </div>
             <div class="modal-foot modal-foot-tx">
-                <p class="tx-total">Total <strong class="tnum" id="tx-total">Rp 0</strong></p>
+                <p class="tx-total"><span>Total Pembayaran</span> <strong class="tnum" id="tx-total">Rp 0</strong></p>
                 <input type="hidden" id="tx-type" value="PENJUALAN">
                 <button type="button" class="btn btn-secondary" data-close>Batal</button>
                 <button type="button" class="btn btn-primary" id="btn-submit-tx">Selesaikan Transaksi</button>
@@ -385,11 +559,22 @@
         </div>
     </dialog>
 
-    <!-- Detail transaksi -->
+    <!-- Modal: Detail Transaksi -->
     <dialog class="modal modal-md" id="tx-detail-modal" aria-labelledby="tx-detail-title" data-backdrop-close>
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="tx-detail-title">Detail Transaksi</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 7h8"/><path d="M8 11h8"/><path d="M8 15h5"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="tx-detail-title">Detail Transaksi</h2>
+                        <p class="modal-subtitle">Rincian barang dan keuntungan transaksi</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="table-scroll">
@@ -413,11 +598,22 @@
         </div>
     </dialog>
 
-    <!-- Histori harga barang -->
+    <!-- Modal: Histori Harga Dasar -->
     <dialog class="modal modal-md" id="item-history-modal" aria-labelledby="item-history-title" data-backdrop-close>
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="item-history-title">Histori Harga Dasar</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="item-history-title">Histori Harga Dasar</h2>
+                        <p class="modal-subtitle">Catatan perubahan harga beli dari transaksi restock</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <div class="table-scroll">
@@ -439,11 +635,21 @@
         </div>
     </dialog>
 
-    <!-- Konfirmasi restock cepat -->
+    <!-- Modal: Konfirmasi Restock Cepat -->
     <dialog class="modal modal-sm" id="restock-prompt-modal" aria-labelledby="restock-prompt-title">
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="restock-prompt-title">Stok Tidak Mencukupi</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon modal-head-icon-danger" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="restock-prompt-title">Stok Tidak Mencukupi</h2>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <p id="restock-prompt-message">Stok barang tidak mencukupi untuk dicatat sebagai penjualan. Buka halaman
@@ -460,11 +666,22 @@
         </div>
     </dialog>
 
-    <!-- Laporan keuangan bulanan -->
+    <!-- Modal: Laporan Keuangan Bulanan -->
     <dialog class="modal modal-wide" id="report-modal" aria-labelledby="report-modal-title" data-backdrop-close>
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="report-modal-title">Laporan Keuangan Bulanan</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="report-modal-title">Laporan Keuangan Bulanan</h2>
+                        <p class="modal-subtitle">Ringkasan omzet, belanja stok, dan laba bersih</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <form class="report-controls" id="report-filter-form">
@@ -489,47 +706,51 @@
                         <label for="report-year">Tahun</label>
                         <select id="report-year" required></select>
                     </div>
-                    <button type="submit" class="btn btn-secondary report-load-btn" id="btn-load-report">Tampilkan</button>
+                    <button type="submit" class="btn btn-tinted report-load-btn" id="btn-load-report">Tampilkan</button>
                 </form>
 
                 <div class="state" id="report-state" hidden></div>
 
                 <div class="report-content" id="report-content" hidden>
                     <section class="report-section" aria-labelledby="report-summary-heading">
-                        <h3 class="section-title" id="report-summary-heading">Ringkasan Keuangan</h3>
+                        <div class="report-sec-head">
+                            <span class="report-sec-num tnum">01</span>
+                            <h3 class="section-title" id="report-summary-heading">Ringkasan Keuangan</h3>
+                        </div>
                         <div class="report-kpis">
-                            <div class="report-kpi report-kpi-sales">
-                                <p class="report-kpi-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
-                                    Total Penjualan
-                                </p>
-                                <p class="report-kpi-value tnum" id="report-total-sales">Rp 0</p>
-                                <p class="report-kpi-sub" id="report-count-sales">0 transaksi</p>
-                            </div>
-                            <div class="report-kpi report-kpi-purchase">
-                                <p class="report-kpi-label">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
-                                    Total Pembelian
-                                </p>
-                                <p class="report-kpi-value tnum" id="report-total-purchase">Rp 0</p>
-                                <p class="report-kpi-sub" id="report-count-purchase">0 transaksi</p>
-                            </div>
-                            <div class="report-kpi report-kpi-profit">
-                                <p class="report-kpi-label">
+                            <article class="report-kpi report-kpi-profit">
+                                <div class="report-kpi-top">
+                                    <span class="report-kpi-label">Total Keuntungan Bersih</span>
                                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M16 12h2"/></svg>
-                                    Total Keuntungan
-                                </p>
+                                </div>
                                 <p class="report-kpi-value tnum" id="report-total-profit">Rp 0</p>
                                 <p class="report-kpi-sub" id="report-period-meta">-</p>
-                            </div>
+                            </article>
+                            <article class="report-kpi report-kpi-sales">
+                                <p class="report-kpi-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                                    Penjualan
+                                </p>
+                                <p class="report-kpi-value tnum" id="report-total-sales">Rp 0</p>
+                                <p class="report-kpi-sub tnum" id="report-count-sales">0 transaksi</p>
+                            </article>
+                            <article class="report-kpi report-kpi-purchase">
+                                <p class="report-kpi-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+                                    Pembelian
+                                </p>
+                                <p class="report-kpi-value tnum" id="report-total-purchase">Rp 0</p>
+                                <p class="report-kpi-sub tnum" id="report-count-purchase">0 transaksi</p>
+                            </article>
                         </div>
                     </section>
 
-                    <section class="report-section report-section-daily" aria-labelledby="report-daily-heading">
-                        <h3 class="section-title report-sec-title" id="report-daily-heading">
-                            <span class="report-sec-dot" aria-hidden="true"></span>Keuntungan Harian
-                        </h3>
-                        <div class="table-scroll report-table-daily">
+                    <section class="report-section" aria-labelledby="report-daily-heading">
+                        <div class="report-sec-head">
+                            <span class="report-sec-num tnum">02</span>
+                            <h3 class="section-title" id="report-daily-heading">Keuntungan Harian</h3>
+                        </div>
+                        <div class="table-scroll">
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -544,11 +765,12 @@
                         </div>
                     </section>
 
-                    <section class="report-section report-section-sales" aria-labelledby="report-sales-heading">
-                        <h3 class="section-title report-sec-title" id="report-sales-heading">
-                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Barang Penjualan
-                        </h3>
-                        <div class="table-scroll report-table-sales">
+                    <section class="report-section" aria-labelledby="report-sales-heading">
+                        <div class="report-sec-head">
+                            <span class="report-sec-num tnum">03</span>
+                            <h3 class="section-title" id="report-sales-heading">Rincian Barang Penjualan</h3>
+                        </div>
+                        <div class="table-scroll">
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -567,11 +789,12 @@
                         </div>
                     </section>
 
-                    <section class="report-section report-section-digital" aria-labelledby="report-digital-heading">
-                        <h3 class="section-title report-sec-title" id="report-digital-heading">
-                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Penjualan Produk Digital
-                        </h3>
-                        <div class="table-scroll report-table-digital">
+                    <section class="report-section" aria-labelledby="report-digital-heading">
+                        <div class="report-sec-head">
+                            <span class="report-sec-num tnum">04</span>
+                            <h3 class="section-title" id="report-digital-heading">Rincian Penjualan Produk Digital</h3>
+                        </div>
+                        <div class="table-scroll">
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -590,11 +813,12 @@
                         </div>
                     </section>
 
-                    <section class="report-section report-section-purchase" aria-labelledby="report-purchase-heading">
-                        <h3 class="section-title report-sec-title" id="report-purchase-heading">
-                            <span class="report-sec-dot" aria-hidden="true"></span>Rincian Barang Pembelian
-                        </h3>
-                        <div class="table-scroll report-table-purchase">
+                    <section class="report-section" aria-labelledby="report-purchase-heading">
+                        <div class="report-sec-head">
+                            <span class="report-sec-num tnum">05</span>
+                            <h3 class="section-title" id="report-purchase-heading">Rincian Barang Pembelian</h3>
+                        </div>
+                        <div class="table-scroll">
                             <table class="data-table">
                                 <thead>
                                     <tr>
@@ -615,44 +839,58 @@
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn btn-secondary" data-close>Tutup</button>
-                <button type="button" class="btn btn-primary" id="btn-export-pdf" disabled>Ekspor PDF</button>
+                <button type="button" class="btn btn-primary" id="btn-export-pdf" disabled>
+                    <svg class="btn-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                    <span>Ekspor PDF</span>
+                </button>
             </div>
         </div>
     </dialog>
 
-    <!-- Form produk digital -->
+    <!-- Modal: Catat Produk Digital -->
     <dialog class="modal" id="digital-modal" aria-labelledby="digital-modal-title">
         <form class="modal-form" id="digital-form">
             <div class="modal-head">
-                <h2 id="digital-modal-title">Catat Produk Digital</h2>
+                <div class="modal-head-info">
+                    <span class="modal-head-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    </span>
+                    <div>
+                        <h2 id="digital-modal-title">Catat Produk Digital</h2>
+                        <p class="modal-subtitle">Token Listrik, Pulsa, dan top-up DANA</p>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="digital-id">
+                <input type="hidden" id="digital-jenis" value="TOKEN_LISTRIK">
 
-                <div class="form-row">
-                    <div class="field">
-                        <label for="digital-jenis">Jenis Layanan *</label>
-                        <select id="digital-jenis" required>
-                            <option value="TOKEN_LISTRIK">Token Listrik</option>
-                            <option value="PULSA">Pulsa</option>
-                            <option value="DANA">DANA</option>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="digital-tanggal">Waktu Transaksi *</label>
-                        <input type="datetime-local" id="digital-tanggal" required>
+                <div class="field">
+                    <span class="field-label" id="digital-jenis-label">Jenis Layanan *</span>
+                    <div class="segmented" id="digital-jenis-segments" role="group" aria-labelledby="digital-jenis-label">
+                        <button type="button" class="segmented-btn" data-digital-service="TOKEN_LISTRIK" aria-pressed="true">Token Listrik</button>
+                        <button type="button" class="segmented-btn" data-digital-service="PULSA" aria-pressed="false">Pulsa</button>
+                        <button type="button" class="segmented-btn" data-digital-service="DANA" aria-pressed="false">DANA</button>
                     </div>
                 </div>
 
                 <div class="field">
+                    <label for="digital-tanggal">Waktu Transaksi *</label>
+                    <input type="datetime-local" id="digital-tanggal" required>
+                </div>
+
+                <div class="field">
                     <span class="field-label" id="digital-preset-label">Pilih Nominal Cepat</span>
-                    <div class="chip-row nominal-presets" role="group" aria-labelledby="digital-preset-label">
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="5000">5.000</button>
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="10000">10.000</button>
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="20000">20.000</button>
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="50000">50.000</button>
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="100000">100.000</button>
-                        <button type="button" class="chip nominal-chip tnum" data-nominal="200000">200.000</button>
+                    <div class="nominal-grid" role="group" aria-labelledby="digital-preset-label">
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="5000" aria-pressed="false">5.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="10000" aria-pressed="false">10.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="20000" aria-pressed="false">20.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="50000" aria-pressed="false">50.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="100000" aria-pressed="false">100.000</button>
+                        <button type="button" class="chip nominal-chip tnum" data-nominal="200000" aria-pressed="false">200.000</button>
                     </div>
                 </div>
 
@@ -695,11 +933,18 @@
         </form>
     </dialog>
 
-    <!-- Konfirmasi umum -->
+    <!-- Modal: Konfirmasi Umum -->
     <dialog class="modal modal-sm" id="confirm-modal" aria-labelledby="confirm-title">
         <div class="modal-form">
             <div class="modal-head">
-                <h2 id="confirm-title">Konfirmasi</h2>
+                <div class="modal-head-info">
+                    <div>
+                        <h2 id="confirm-title">Konfirmasi</h2>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-icon modal-close" data-close aria-label="Tutup modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
             </div>
             <div class="modal-body">
                 <p id="confirm-message"></p>

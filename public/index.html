@@ -23,7 +23,7 @@
         <ul class="nav-list">
             <li><a class="nav-item" href="#dashboard" data-target="dashboard" aria-current="page">Dashboard</a></li>
             <li><a class="nav-item" href="#items" data-target="items">Stok Barang</a></li>
-            <li><a class="nav-item" href="#transactions" data-target="transactions">Transaksi</a></li>
+            <li><a class="nav-item" href="#transactions" data-target="transactions">Transaksi Barang</a></li>
             <li><a class="nav-item" href="#digital" data-target="digital">Produk Digital</a></li>
         </ul>
     </nav>
@@ -32,7 +32,7 @@
         <header class="topbar">
             <h1 class="page-title" id="page-title">Ringkasan Penjualan</h1>
             <form class="search" id="search-form" role="search">
-                <label class="sr-only" for="global-search">Cari nama barang</label>
+                <label class="sr-only" id="global-search-label" for="global-search">Cari nama barang</label>
                 <input type="search" id="global-search" placeholder="Cari nama barang" autocomplete="off">
                 <button type="submit" class="btn btn-primary" id="btn-search">Cari</button>
             </form>
@@ -160,16 +160,16 @@
                 </div>
             </section>
 
-            <!-- Transaksi -->
+            <!-- Transaksi Barang -->
             <section id="transactions" class="view" aria-labelledby="tx-heading">
-                <h2 class="sr-only" id="tx-heading">Kasir dan histori transaksi</h2>
+                <h2 class="sr-only" id="tx-heading">Transaksi barang dan histori</h2>
                 <div class="toolbar">
                     <button type="button" class="btn btn-primary" id="btn-new-sale">Catat Penjualan</button>
                     <button type="button" class="btn btn-secondary" id="btn-new-purchase">Catat Beli (Restock)</button>
                 </div>
 
                 <form class="panel" id="txlist-form">
-                    <h2 class="section-title">Histori Transaksi</h2>
+                    <h2 class="section-title">Histori Transaksi Barang</h2>
                     <div class="filter-row">
                         <div class="field">
                             <label for="txlist-start">Dari tanggal</label>
@@ -209,23 +209,11 @@
                     <button type="button" class="btn btn-primary" id="btn-add-digital">Catat Produk Digital</button>
                 </div>
 
-                <div class="kpi-grid kpi-grid-triple" id="digital-kpis">
-                    <div class="kpi">
-                        <p class="kpi-label">Penjualan Digital (Periode)</p>
-                        <p class="kpi-value tnum" id="digital-total-sales">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Keuntungan Digital (Periode)</p>
-                        <p class="kpi-value tnum kpi-profit" id="digital-total-profit">Rp 0</p>
-                    </div>
-                    <div class="kpi">
-                        <p class="kpi-label">Jumlah Transaksi</p>
-                        <p class="kpi-value tnum" id="digital-total-count">0</p>
-                    </div>
-                </div>
-
                 <form class="panel" id="digital-filter-form">
-                    <h2 class="section-title">Histori Produk Digital</h2>
+                    <div class="panel-head">
+                        <h2 class="section-title">Filter Produk Digital</h2>
+                        <p class="meta" id="digital-period-meta"></p>
+                    </div>
                     <div class="filter-row">
                         <div class="field">
                             <label for="digital-start">Dari tanggal</label>
@@ -247,6 +235,21 @@
                         </div>
                     </div>
                 </form>
+
+                <div class="kpi-grid kpi-grid-triple" id="digital-kpis">
+                    <div class="kpi">
+                        <p class="kpi-label">Total Penjualan</p>
+                        <p class="kpi-value tnum" id="digital-total-sales">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Keuntungan</p>
+                        <p class="kpi-value tnum kpi-profit" id="digital-total-profit">Rp 0</p>
+                    </div>
+                    <div class="kpi">
+                        <p class="kpi-label">Jumlah Transaksi</p>
+                        <p class="kpi-value tnum" id="digital-total-count">0</p>
+                    </div>
+                </div>
 
                 <div class="state" id="digital-state" hidden></div>
                 <ul class="card-list" id="digital-cards"></ul>

@@ -12,13 +12,14 @@ let customCategory = false;
 let currentReport = null;
 
 const filters = { query: '', category: '', sort: 'newest' };
-const digitalFilters = { jenis: '' };
+const digitalFilters = { jenis: '', query: '' };
 const loaded = { low: false, items: false, tx: false, digital: false };
+let activeView = 'dashboard';
 
 const VIEW_TITLES = {
     dashboard: 'Ringkasan Penjualan',
     items: 'Kelola Stok Barang',
-    transactions: 'Kasir & Histori Transaksi',
+    transactions: 'Transaksi Barang',
     digital: 'Penjualan Produk Digital'
 };
 
@@ -72,7 +73,9 @@ function esc(value) {
 }
 
 function formatRp(num) {
-    return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR' }).format(num || 0);
+    return new Intl.NumberFormat('id-ID', {
+        style: 'currency', currency: 'IDR', minimumFractionDigits: 0, maximumFractionDigits: 0
+    }).format(Math.round(num || 0));
 }
 
 function formatRpRound(num) {
@@ -311,8 +314,38 @@ function showLoadingOnce(key) {
 // ---------------------------------------------------------------------------
 // Navigasi
 // ---------------------------------------------------------------------------
+function formatPeriodMeta(start, end) {
+    if (!start && !end) return 'Semua waktu';
+    if (start && end) {
+        if (start === end) {
+            return start === todayLocal()
+                ? `Hari ini (${formatDateOnly(start)})`
+                : formatDateOnly(start);
+        }
+        return `${formatDateOnly(start)} - ${formatDateOnly(end)}`;
+    }
+    return formatDateOnly(start || end);
+}
+
+function syncSearchBar(viewName) {
+    const input = $('global-search');
+    const label = $('global-search-label');
+    if (viewName === 'digital') {
+        const text = 'Cari tujuan / pelanggan';
+        input.placeholder = text;
+        if (label) label.textContent = text;
+        input.value = digitalFilters.query;
+    } else {
+        const text = 'Cari nama barang';
+        input.placeholder = text;
+        if (label) label.textContent = text;
+        input.value = filters.query;
+    }
+}
+
 function showView(name) {
     if (!VIEW_TITLES[name]) name = 'dashboard';
+    activeView = name;
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('is-active', v.id === name));
     document.querySelectorAll('.nav-item').forEach((a) => {
         if (a.dataset.target === name) a.setAttribute('aria-current', 'page');
@@ -320,6 +353,7 @@ function showView(name) {
     });
     $('page-title').textContent = VIEW_TITLES[name];
     document.title = `${VIEW_TITLES[name]} | Toko VS Jaya`;
+    syncSearchBar(name);
     window.scrollTo(0, 0);
 }
 
@@ -1799,6 +1833,8 @@ function submitTxFilter() {
 // ---------------------------------------------------------------------------
 async function loadDigitalSales(start = '', end = '') {
     showLoadingOnce('digital');
+    const periodEl = $('digital-period-meta');
+    if (periodEl) periodEl.textContent = formatPeriodMeta(start, end);
     try {
         let url = '/api/digital-sales';
         if (start && end) url += `?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`;
@@ -1834,9 +1870,22 @@ function renderDigitalSales() {
         chip.setAttribute('aria-pressed', String(chip.dataset.digitalType === digitalFilters.jenis));
     });
 
-    const list = digitalFilters.jenis
+    let list = digitalFilters.jenis
         ? digitalSales.filter((d) => d.jenis_produk === digitalFilters.jenis)
         : [...digitalSales];
+
+    if (digitalFilters.query) {
+        const q = digitalFilters.query.toLowerCase();
+        list = list.filter((d) => {
+            const haystack = [
+                digitalCode(d.id),
+                digitalTypeLabel(d.jenis_produk),
+                d.tujuan || '',
+                d.catatan || ''
+            ].join(' ').toLowerCase();
+            return haystack.includes(q);
+        });
+    }
 
     const totalSales = list.reduce((sum, d) => sum + (Number(d.harga_jual) || 0), 0);
     const totalProfit = list.reduce((sum, d) => sum + (Number(d.keuntungan) || 0), 0);
@@ -1847,13 +1896,18 @@ function renderDigitalSales() {
     if (list.length === 0) {
         $('digital-cards').innerHTML = '';
         $('digital-table-body').innerHTML = '';
-        if (digitalSales.length > 0 && digitalFilters.jenis) {
+        if (digitalSales.length > 0 && (digitalFilters.jenis || digitalFilters.query)) {
+            const emptyTitle = digitalFilters.query
+                ? `Transaksi digital untuk "${digitalFilters.query}" tidak ditemukan`
+                : `Tidak ada transaksi ${digitalTypeLabel(digitalFilters.jenis)} pada rentang ini`;
             setListState('digital', 'empty', {
-                title: `Tidak ada transaksi ${digitalTypeLabel(digitalFilters.jenis)} pada rentang ini`,
-                message: 'Pilih jenis layanan lain atau tampilkan seluruh layanan.',
-                actionLabel: 'Tampilkan Semua',
+                title: emptyTitle,
+                message: 'Ubah kata kunci pencarian atau pilih jenis layanan lain.',
+                actionLabel: 'Reset Filter',
                 onAction: () => {
                     digitalFilters.jenis = '';
+                    digitalFilters.query = '';
+                    if (activeView === 'digital') $('global-search').value = '';
                     renderDigitalSales();
                 }
             });
@@ -2133,9 +2187,26 @@ function bindGlobalEvents() {
 function bindItemEvents() {
     $('search-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        filters.query = $('global-search').value.trim();
+        const q = $('global-search').value.trim();
+        if (activeView === 'digital') {
+            digitalFilters.query = q;
+            renderDigitalSales();
+            return;
+        }
+        filters.query = q;
         goTo('items');
         applyItemFilters();
+    });
+
+    $('global-search').addEventListener('input', (e) => {
+        if (e.target.value !== '') return;
+        if (activeView === 'digital' && digitalFilters.query !== '') {
+            digitalFilters.query = '';
+            renderDigitalSales();
+        } else if (activeView === 'items' && filters.query !== '') {
+            filters.query = '';
+            applyItemFilters();
+        }
     });
 
     $('btn-add-item').addEventListener('click', openAddItem);
